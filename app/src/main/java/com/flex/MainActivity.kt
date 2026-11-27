@@ -1,44 +1,46 @@
 package com.flex
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import android.content.Intent
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.rememberNavController
 import com.flex.automation.AutomationRestorer
-import com.flex.data.local.BetaPreferences
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.OnboardingPreferences
 import com.flex.data.local.ThemePreferences
-import com.flex.data.update.UpdateChecker
-import com.flex.data.update.UpdateDownloader
-import com.flex.data.update.UpdateInfo
 import com.flex.domain.model.ThemeMode
 import com.flex.domain.model.WorkLocation
-import com.flex.domain.repository.SettingsRepository
-import com.flex.domain.usecase.ClockInUseCase
-import com.flex.notification.WorkTimerService
 import com.flex.ui.navigation.FlexNavGraph
 import com.flex.ui.navigation.Screen
 import com.flex.ui.theme.FlexTheme
+import com.flex.ui.theme.LocalGaugeColorScheme
+import com.flex.ui.update.AppUpdateViewModel
 import com.flex.ui.update.UpdateDialog
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -46,14 +48,13 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var themePreferences: ThemePreferences
-    @Inject lateinit var betaPreferences: BetaPreferences
     @Inject lateinit var onboardingPreferences: OnboardingPreferences
-    @Inject lateinit var clockInUseCase: ClockInUseCase
-    @Inject lateinit var settingsRepository: SettingsRepository
-    @Inject lateinit var autoBookPlannedDays: com.flex.domain.usecase.AutoBookPlannedDaysUseCase
+    @Inject lateinit var workSessionCoordinator: WorkSessionCoordinator
     @Inject lateinit var automationRestorer: AutomationRestorer
 
+    private val updateViewModel: AppUpdateViewModel by viewModels()
     private val initialRouteState = mutableStateOf<String?>(null)
+    private val navigationEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* no-op */ }
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleShortcutIntent(intent)
+        handleShortcutIntent(intent, isNewIntent = false)
         requestNotificationPermissionIfNeeded()
         requestPromotedNotificationPermissionIfNeeded()
         window.decorView.isForceDarkAllowed = false
@@ -72,6 +73,8 @@ class MainActivity : ComponentActivity() {
             val themeMode by themePreferences.themeModeFlow.collectAsState()
             val gaugeColorScheme by themePreferences.gaugeColorSchemeFlow.collectAsState()
             val onboardingCompleted by onboardingPreferences.completedFlow.collectAsState()
+            val updateState by updateViewModel.uiState.collectAsState()
+            val navController = rememberNavController()
             val systemDark = isSystemInDarkTheme()
             val darkTheme = when (themeMode) {
                 ThemeMode.LIGHT -> false
@@ -80,20 +83,37 @@ class MainActivity : ComponentActivity() {
             }
             val isAmoled = themeMode == ThemeMode.AMOLED
             val dynamicColor = !isAmoled
-            var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
-            var isDownloading by remember { mutableStateOf(false) }
 
-            androidx.compose.runtime.DisposableEffect(darkTheme) {
+            LaunchedEffect(navController) {
+                navigationEvents.collect { route ->
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+
+            LaunchedEffect(updateState.errorMessage) {
+                updateState.errorMessage?.let { message ->
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                    updateViewModel.clearError()
+                }
+            }
+
+            DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
                     statusBarStyle = if (darkTheme) {
-                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     } else {
-                        androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                     },
                     navigationBarStyle = if (darkTheme) {
-                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     } else {
-                        androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                     }
                 )
                 onDispose {}
@@ -104,58 +124,30 @@ class MainActivity : ComponentActivity() {
                 amoled = isAmoled,
                 dynamicColor = dynamicColor
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    com.flex.ui.theme.LocalGaugeColorScheme provides gaugeColorScheme
+                CompositionLocalProvider(
+                    LocalGaugeColorScheme provides gaugeColorScheme
                 ) {
                     Surface(
-                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
                         FlexNavGraph(
                             onboardingCompleted = onboardingCompleted,
                             onOnboardingFinished = { onboardingPreferences.setCompleted() },
                             onOnboardingReset = { onboardingPreferences.reset() },
-                            initialRoute = initialRouteState.value
+                            initialRoute = initialRouteState.value,
+                            navController = navController
                         )
                     }
                 }
-                pendingUpdate?.let { update ->
+                updateState.pendingUpdate?.let { update ->
                     UpdateDialog(
                         updateInfo = update,
-                        isDownloading = isDownloading,
-                        onDismiss = { pendingUpdate = null },
-                        onUpdate = {
-                            if (!packageManager.canRequestPackageInstalls()) {
-                                UpdateDownloader.openInstallPermissionSettings(this@MainActivity)
-                            } else {
-                                lifecycleScope.launch {
-                                    isDownloading = true
-                                    runCatching {
-                                        UpdateDownloader.downloadAndInstall(
-                                            context = this@MainActivity,
-                                            downloadUrl = update.downloadUrl
-                                        )
-                                    }.onFailure { error ->
-                                        android.widget.Toast.makeText(
-                                            this@MainActivity,
-                                            "Download fehlgeschlagen: ${error.localizedMessage ?: "Unbekannter Fehler"}",
-                                            android.widget.Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                    isDownloading = false
-                                    pendingUpdate = null
-                                }
-                            }
-                        }
+                        isDownloading = updateState.isDownloading,
+                        onDismiss = updateViewModel::dismissUpdate,
+                        onUpdate = updateViewModel::startUpdate
                     )
                 }
-            }
-
-            LaunchedEffect(Unit) {
-                pendingUpdate = UpdateChecker.checkForUpdate(
-                    currentVersionCode = BuildConfig.VERSION_CODE,
-                    includeBeta = betaPreferences.betaUpdatesEnabledFlow.first()
-                )
             }
         }
     }
@@ -163,7 +155,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
-            autoBookPlannedDays()
             runCatching { automationRestorer.healGeofenceIfStale() }
         }
     }
@@ -171,31 +162,28 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleShortcutIntent(intent)
+        handleShortcutIntent(intent, isNewIntent = true)
     }
 
-    private fun handleShortcutIntent(intent: Intent?) {
+    private fun handleShortcutIntent(intent: Intent?, isNewIntent: Boolean) {
         when (intent?.getStringExtra("shortcut_action")) {
             "CLOCK_IN_OFFICE" -> {
                 lifecycleScope.launch {
-                    clockInUseCase(WorkLocation.OFFICE)
-                    val settings = settingsRepository.getSettings().first()
-                    if (settings.workTimerNotificationEnabled) {
-                        startForegroundService(Intent(this@MainActivity, WorkTimerService::class.java))
-                    }
+                    workSessionCoordinator.clockIn(WorkLocation.OFFICE)
                 }
             }
             "CLOCK_IN_HOME_OFFICE" -> {
                 lifecycleScope.launch {
-                    clockInUseCase(WorkLocation.HOME_OFFICE)
-                    val settings = settingsRepository.getSettings().first()
-                    if (settings.workTimerNotificationEnabled) {
-                        startForegroundService(Intent(this@MainActivity, WorkTimerService::class.java))
-                    }
+                    workSessionCoordinator.clockIn(WorkLocation.HOME_OFFICE)
                 }
             }
             "NAVIGATE_MONTH" -> {
-                initialRouteState.value = Screen.Month.route
+                val monthRoute = Screen.Month.createRoute()
+                if (isNewIntent) {
+                    navigationEvents.tryEmit(monthRoute)
+                } else {
+                    initialRouteState.value = monthRoute
+                }
             }
         }
     }

@@ -436,11 +436,11 @@ class QuotaBehaviorSpecificationTest {
             // 6 Tage Büro à 426 min = 2556 min Bürozeit
             val workDays = mutableListOf<WorkDay>()
             // 5 Tage Urlaub
-            for (day in 1..5) {
+            for (day in listOf(1, 2, 3, 4, 7)) {
                 workDays.add(createNeutralDay(date = LocalDate.of(2026, 9, day), dayType = DayType.VACATION))
             }
             // 6 Tage Büro
-            for (day in 6..11) {
+            for (day in listOf(8, 9, 10, 11, 14, 15)) {
                 workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))
             }
 
@@ -470,10 +470,10 @@ class QuotaBehaviorSpecificationTest {
         fun `sick days reduce monthly target identically to vacation`() {
             // Given: 5 Krankheitstage und 6 Bürotage (2556 min Büro)
             val workDays = mutableListOf<WorkDay>()
-            for (day in 1..5) {
+            for (day in listOf(1, 2, 3, 4, 7)) {
                 workDays.add(createNeutralDay(date = LocalDate.of(2026, 9, day), dayType = DayType.SICK_DAY))
             }
-            for (day in 6..11) {
+            for (day in listOf(8, 9, 10, 11, 14, 15)) {
                 workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))
             }
 
@@ -538,9 +538,9 @@ class QuotaBehaviorSpecificationTest {
             workDays.add(createNeutralDay(LocalDate.of(2026, 9, 2), DayType.VACATION))
             workDays.add(createNeutralDay(LocalDate.of(2026, 9, 3), DayType.SICK_DAY))
             workDays.add(createNeutralDay(LocalDate.of(2026, 9, 4), DayType.SICK_DAY))
-            workDays.add(createNeutralDay(LocalDate.of(2026, 9, 5), DayType.FLEX_DAY))
+            workDays.add(createNeutralDay(LocalDate.of(2026, 9, 7), DayType.FLEX_DAY))
             // 6 Bürotage = 2556 min
-            for (day in 6..11) {
+            for (day in listOf(8, 9, 10, 11, 14, 15)) {
                 workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))
             }
 

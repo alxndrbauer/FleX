@@ -12,7 +12,7 @@ import com.flex.domain.model.DayType
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.testing.bddScenario
-import com.flex.ui.month.EditDayDialog
+import com.flex.ui.month.dialogs.EditDayDialog
 import com.flex.ui.theme.FlexTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule

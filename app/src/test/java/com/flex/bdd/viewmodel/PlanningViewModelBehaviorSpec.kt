@@ -95,6 +95,15 @@ class PlanningViewModelBehaviorSpec : BehaviorSpec({
         every { calculateQuota(any(), any(), any(), any(), any(), any()) } returns QuotaStatus()
         every { buildPrognosisDays(any(), any(), any(), any()) } answers { secondArg() }
         every { getMonthWorkDays(any()) } returns flowOf(monthWorkDays)
+        val realSyncUseCase = SyncPlannedDaysWithWorkTimeRuleUseCase(
+            workDayRepository, settingsRepository, getSettings, calculateDayWorkTime
+        )
+        every { syncPlannedDaysWithWorkTimeRuleUseCase.canSyncPlannedDays(any(), any(), any(), any()) } answers {
+            realSyncUseCase.canSyncPlannedDays(firstArg(), secondArg(), thirdArg(), arg(3))
+        }
+        every { syncPlannedDaysWithWorkTimeRuleUseCase.detectPreviousDailyMinutes(any(), any(), any(), any()) } answers {
+            realSyncUseCase.detectPreviousDailyMinutes(firstArg(), secondArg(), thirdArg(), arg(3))
+        }
 
         val vm = PlanningViewModel(
             getMonthWorkDays = getMonthWorkDays,

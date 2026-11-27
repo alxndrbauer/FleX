@@ -1,8 +1,8 @@
 package com.flex.data.repository
 
+import androidx.room.withTransaction
 import com.flex.calendar.CalendarSyncService
-import com.flex.calendar.VacationGroupUtil
-import com.flex.calendar.VacationGroupUtil.VACATION_TYPES
+import com.flex.data.local.FlexDatabase
 import com.flex.data.local.dao.TimeBlockDao
 import com.flex.data.local.dao.WorkDayDao
 import com.flex.data.local.entity.TimeBlockEntity
@@ -11,7 +11,6 @@ import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
-import com.flex.domain.model.YearClosing
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
@@ -19,7 +18,6 @@ import com.flex.domain.usecase.CalculateFlextimeUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -35,8 +33,26 @@ class WorkDayRepositoryImpl @Inject constructor(
     private val timeBlockDao: TimeBlockDao,
     private val calendarSyncService: CalendarSyncService,
     private val settingsRepository: SettingsRepository,
-    private val calculateFlextime: CalculateFlextimeUseCase = CalculateFlextimeUseCase(CalculateDayWorkTimeUseCase())
+    private val calculateFlextime: CalculateFlextimeUseCase = CalculateFlextimeUseCase(CalculateDayWorkTimeUseCase()),
+    private val database: FlexDatabase? = null,
+    private val calendarSyncCoordinator: WorkDayCalendarSyncCoordinator = WorkDayCalendarSyncCoordinator(
+        workDayDao = workDayDao,
+        timeBlockDao = timeBlockDao,
+        calendarSyncService = calendarSyncService,
+        settingsRepository = settingsRepository
+    ),
+    private val yearClosingCascadeHelper: YearClosingCascadeHelper = YearClosingCascadeHelper(
+        workDayDao = workDayDao,
+        timeBlockDao = timeBlockDao,
+        settingsRepository = settingsRepository,
+        calculateFlextime = calculateFlextime
+    )
 ) : WorkDayRepository {
+
+    private suspend inline fun <T> runInTransaction(crossinline block: suspend () -> T): T {
+        val db = database
+        return if (db != null) db.withTransaction { block() } else block()
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeWorkDaysWithBlocks(
@@ -84,80 +100,52 @@ class WorkDayRepositoryImpl @Inject constructor(
 
     override suspend fun saveWorkDay(workDay: WorkDay): Long {
         val entity = workDay.toEntity()
-        val savedId = if (entity.id == 0L) {
-            workDayDao.insert(entity)
-        } else {
-            workDayDao.update(entity)
-            entity.id
-        }
-        val settings = settingsRepository.getSettings().firstOrNull()
-        if (settings != null && settings.calendarSyncEnabled) {
-            val savedWorkDay = workDay.copy(id = savedId)
-            if (savedWorkDay.dayType in VACATION_TYPES) {
-                val run = findVacationRun(savedWorkDay)
-                calendarSyncService.syncVacationGroup(run, settings)
+        val savedId = runInTransaction {
+            val id = if (entity.id == 0L) {
+                workDayDao.insert(entity)
             } else {
-                val blocks = timeBlockDao.getTimeBlocksForDays(listOf(savedId))
-                val workDayWithBlocks = savedWorkDay.copy(timeBlocks = blocks.map { it.toDomain() })
-                calendarSyncService.syncWorkDay(workDayWithBlocks, settings)
+                workDayDao.update(entity)
+                entity.id
             }
+            yearClosingCascadeHelper.cascadeIfNeeded(workDay.date.year)
+            id
         }
-        cascadeClosedYearsIfNeeded(workDay.date.year)
+        calendarSyncCoordinator.syncAfterSaveWorkDay(workDay.copy(id = savedId))
         return savedId
     }
 
     override suspend fun deleteWorkDay(workDay: WorkDay) {
-        val settings = settingsRepository.getSettings().firstOrNull()
-        if (settings != null && settings.calendarSyncEnabled && workDay.dayType in VACATION_TYPES) {
-            val remainingIds = calendarSyncService.deleteGroupEventForWorkDay(workDay.id)
-            workDayDao.delete(workDay.toEntity())
-            if (remainingIds.isNotEmpty()) {
-                val remainingDays = remainingIds.mapNotNull { workDayDao.getWorkDayById(it)?.toDomain() }
-                val runs = VacationGroupUtil.groupConsecutiveRuns(remainingDays)
-                runs.forEach { calendarSyncService.syncVacationGroup(it, settings) }
+        calendarSyncCoordinator.deleteAndSyncWorkDay(workDay) {
+            runInTransaction {
+                workDayDao.delete(workDay.toEntity())
+                yearClosingCascadeHelper.cascadeIfNeeded(workDay.date.year)
             }
-        } else {
-            val prefix = settings?.calendarEventPrefix ?: "FleX"
-            calendarSyncService.deleteCalendarEvent(workDay, prefix)
-            workDayDao.delete(workDay.toEntity())
         }
-        cascadeClosedYearsIfNeeded(workDay.date.year)
-    }
-
-    private suspend fun findVacationRun(workDay: WorkDay): List<WorkDay> {
-        val allOfType = workDayDao.getWorkDaysByType(workDay.dayType.name).map { it.toDomain() }
-        val runs = VacationGroupUtil.groupConsecutiveRuns(allOfType)
-        return runs.find { run -> run.any { it.id == workDay.id } } ?: listOf(workDay)
     }
 
     override suspend fun saveTimeBlock(timeBlock: TimeBlock): Long {
-        val savedId = timeBlockDao.insert(timeBlock.toEntity())
-        // Re-sync the parent WorkDay so block-location changes are reflected in the calendar
-        val settings = settingsRepository.getSettings().firstOrNull()
-        val workDayEntity = workDayDao.getWorkDayById(timeBlock.workDayId)
-        if (settings != null && settings.calendarSyncEnabled && workDayEntity != null) {
-            val allBlocks = timeBlockDao.getTimeBlocksForDays(listOf(timeBlock.workDayId))
-            val workDay = workDayEntity.toDomain().copy(
-                timeBlocks = allBlocks.map { it.toDomain() }
-            )
-            calendarSyncService.syncWorkDay(workDay, settings)
+        val (savedId, workDayEntity) = runInTransaction {
+            val id = timeBlockDao.insert(timeBlock.toEntity())
+            val parent = workDayDao.getWorkDayById(timeBlock.workDayId)
+            parent?.let { yearClosingCascadeHelper.cascadeIfNeeded(LocalDate.parse(it.date).year) }
+            id to parent
         }
-        workDayEntity?.let { cascadeClosedYearsIfNeeded(LocalDate.parse(it.date).year) }
+        if (workDayEntity != null) {
+            calendarSyncCoordinator.syncAfterTimeBlockChange(timeBlock.workDayId)
+        }
         return savedId
     }
 
     override suspend fun deleteTimeBlock(timeBlock: TimeBlock) {
-        val workDayEntity = workDayDao.getWorkDayById(timeBlock.workDayId)
-        timeBlockDao.delete(timeBlock.toEntity())
-        val settings = settingsRepository.getSettings().firstOrNull()
-        if (settings != null && settings.calendarSyncEnabled && workDayEntity != null) {
-            val remainingBlocks = timeBlockDao.getTimeBlocksForDays(listOf(timeBlock.workDayId))
-            val workDay = workDayEntity.toDomain().copy(
-                timeBlocks = remainingBlocks.map { it.toDomain() }
-            )
-            calendarSyncService.syncWorkDay(workDay, settings)
+        val workDayEntity = runInTransaction {
+            val parent = workDayDao.getWorkDayById(timeBlock.workDayId)
+            timeBlockDao.delete(timeBlock.toEntity())
+            parent?.let { yearClosingCascadeHelper.cascadeIfNeeded(LocalDate.parse(it.date).year) }
+            parent
         }
-        workDayEntity?.let { cascadeClosedYearsIfNeeded(LocalDate.parse(it.date).year) }
+        if (workDayEntity != null) {
+            calendarSyncCoordinator.syncAfterTimeBlockChange(timeBlock.workDayId)
+        }
     }
 
     override fun getTimeBlocksForDay(workDayId: Long): Flow<List<TimeBlock>> {
@@ -181,117 +169,24 @@ class WorkDayRepositoryImpl @Inject constructor(
     }
 
     override suspend fun confirmPlannedDays(yearMonth: YearMonth) {
-        val start = yearMonth.atDay(1).toString()
-        val end = yearMonth.atEndOfMonth().toString()
-        workDayDao.confirmPlannedDays(start, end)
-        cascadeClosedYearsIfNeeded(yearMonth.year)
+        runInTransaction {
+            val start = yearMonth.atDay(1).toString()
+            val end = yearMonth.atEndOfMonth().toString()
+            workDayDao.confirmPlannedDays(start, end)
+            yearClosingCascadeHelper.cascadeIfNeeded(yearMonth.year)
+        }
     }
 
     override suspend fun confirmPlannedDaysUpTo(date: LocalDate): Int {
-        val dateStr = date.toString()
-        val earliestPlanned = workDayDao.getEarliestPlannedDateUpTo(dateStr)
-        val count = workDayDao.confirmPlannedDaysUpTo(dateStr)
-        if (count > 0 && earliestPlanned != null) {
-            cascadeClosedYearsIfNeeded(LocalDate.parse(earliestPlanned).year)
+        return runInTransaction {
+            val dateStr = date.toString()
+            val earliestPlanned = workDayDao.getEarliestPlannedDateUpTo(dateStr)
+            val count = workDayDao.confirmPlannedDaysUpTo(dateStr)
+            if (count > 0 && earliestPlanned != null) {
+                yearClosingCascadeHelper.cascadeIfNeeded(LocalDate.parse(earliestPlanned).year)
+            }
+            count
         }
-        return count
-    }
-
-    private suspend fun cascadeClosedYearsIfNeeded(affectedYear: Int) {
-        val settings = settingsRepository.getSettings().firstOrNull() ?: return
-        if (affectedYear >= settings.settingsYear) return
-
-        val closings = runCatching { settingsRepository.getYearClosings() }.getOrNull()
-            ?.firstOrNull()
-            .orEmpty()
-            .associateBy { it.year }
-        if (closings.isEmpty()) return
-
-        val startYear = closings.keys
-            .filter { it >= affectedYear && it < settings.settingsYear }
-            .minOrNull() ?: return
-
-        val workTimeRules = settingsRepository.getWorkTimeRules().firstOrNull().orEmpty()
-
-        var prevEndFlex = closings[startYear]?.startFlextimeMinutes ?: 0
-        var prevEndOvertime = closings[startYear]?.startOvertimeMinutes ?: 0
-        var prevRemaining = 0
-        var prevManual = false
-
-        for (y in startYear until settings.settingsYear) {
-            val existing = closings[y]
-            val startFlex = if (y == startYear) existing?.startFlextimeMinutes ?: prevEndFlex else prevEndFlex
-            val startOvertime = if (y == startYear) existing?.startOvertimeMinutes ?: prevEndOvertime else prevEndOvertime
-            val carryOver = if (y == startYear || prevManual) {
-                existing?.carryOverVacationDays ?: prevRemaining
-            } else {
-                prevRemaining
-            }
-            val annual = existing?.annualVacationDays ?: settings.annualVacationDays
-            val special = existing?.specialVacationDays ?: settings.specialVacationDays
-            val specialPaidOut = existing?.specialVacationPaidOut ?: false
-
-            val startStr = LocalDate.of(y, 1, 1).toString()
-            val endStr = LocalDate.of(y, 12, 31).toString()
-            val dayEntities = workDayDao.getWorkDaysBetweenSync(startStr, endStr)
-            val blocksByDayId = if (dayEntities.isEmpty()) {
-                emptyMap()
-            } else {
-                dayEntities.map { it.id }
-                    .chunked(500)
-                    .flatMap { chunk -> timeBlockDao.getTimeBlocksForDays(chunk) }
-                    .groupBy { it.workDayId }
-            }
-            val actualDays = dayEntities
-                .filter { !it.isPlanned }
-                .map { entity ->
-                    entity.toDomain().copy(
-                        timeBlocks = blocksByDayId[entity.id]?.map { it.toDomain() } ?: emptyList()
-                    )
-                }
-
-            val usedVacation = actualDays.count { it.dayType == DayType.VACATION }
-            val yearSettings = settings.copy(
-                settingsYear = y,
-                annualVacationDays = annual,
-                carryOverVacationDays = carryOver,
-                specialVacationDays = special,
-                specialVacationPaidOut = specialPaidOut,
-                initialFlextimeMinutes = startFlex,
-                initialOvertimeMinutes = startOvertime
-            )
-            val balance = calculateFlextime(actualDays, yearSettings, null, workTimeRules)
-            val endFlex = balance.totalMinutes.toInt()
-            val endOvertime = balance.overtimeMinutes.toInt()
-            val remaining = maxOf(0, annual + carryOver - usedVacation)
-            val manual = existing?.carryOverToNextYearManual ?: false
-
-            if (existing != null) {
-                val updated = existing.copy(
-                    carryOverVacationDays = carryOver,
-                    startFlextimeMinutes = startFlex,
-                    startOvertimeMinutes = startOvertime,
-                    endFlextimeMinutes = endFlex,
-                    endOvertimeMinutes = endOvertime,
-                    usedVacationDays = usedVacation
-                )
-                settingsRepository.saveYearClosing(updated)
-            }
-
-            prevEndFlex = endFlex
-            prevEndOvertime = endOvertime
-            prevRemaining = remaining
-            prevManual = manual
-        }
-
-        val updatedCarryOver = if (prevManual) settings.carryOverVacationDays else prevRemaining
-        settingsRepository.saveSettings(
-            settings.copy(
-                initialFlextimeMinutes = prevEndFlex,
-                initialOvertimeMinutes = prevEndOvertime,
-                carryOverVacationDays = updatedCarryOver
-            )
-        )
     }
 
     private fun WorkDayEntity.toDomain() = WorkDay(

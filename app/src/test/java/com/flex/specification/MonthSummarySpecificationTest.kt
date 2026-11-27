@@ -220,14 +220,14 @@ class MonthSummarySpecificationTest {
             // 01.09.2026 (Büro)
             assertThat(generatedLines[1]).isEqualTo("01.09.2026;Dienstag;Arbeit;Büro;09:10;17:01;7:55;0:30;7:25;7:06;+0:19;")
             // 03.09.2026 (Home Office mit Minusstunden)
-            assertThat(generatedLines[3]).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;1:26;")
+            assertThat(generatedLines[3]).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")
             // 05.09.2026 (Wochenende)
             assertThat(generatedLines[5]).isEqualTo("05.09.2026;Samstag;-;-;-;-;-;-;-;-;-;")
 
             // 30.09.2026 (Misch-Tag: 2 Blöcke + Tagessumme)
             assertThat(generatedLines[30]).isEqualTo("30.09.2026;Mittwoch;Arbeit;Büro;09:02;15:00;5:58;-;5:58;-;-;")
             assertThat(generatedLines[31]).isEqualTo("30.09.2026;Mittwoch;Arbeit;HO;15:51;16:31;0:40;-;0:40;-;-;")
-            assertThat(generatedLines[32]).isEqualTo("30.09.2026;Mittwoch;Gesamt;-;09:02;16:31;6:44;0:51;6:44;7:06;0:22;")
+            assertThat(generatedLines[32]).isEqualTo("30.09.2026;Mittwoch;Gesamt;-;09:02;16:31;6:44;0:51;6:44;7:06;-0:22;")
 
             // Summenzeile verifizieren
             val summaryLine = generatedLines.last()

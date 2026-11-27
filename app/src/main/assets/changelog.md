@@ -35,6 +35,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/) 
 
 - Inject a Clock instead of reading the system clock
 - Remove obsolete GeofenceBootReceiver
+- Deduplicate architecture, fix bugs, and bump to 2.1.0-beta.1
 
 ### Bugfixes
 

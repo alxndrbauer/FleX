@@ -24,14 +24,19 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.repository.observeYearClosingsOrEmpty
 import com.flex.domain.usecase.BuildPrognosisDaysUseCase
+import com.flex.domain.usecase.CalculateDailyOvertimeTimelineUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
+import com.flex.domain.usecase.CalculateMonthTotalsUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
+import com.flex.domain.usecase.CheckBreakViolationUseCase
+import com.flex.domain.usecase.CheckSpecialVacationEligibilityUseCase
+import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
-import com.flex.domain.usecase.CheckBreakViolationUseCase
-import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
+import com.flex.domain.usecase.ObserveYearContextUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
+import com.flex.domain.usecase.YearContext
 import com.flex.domain.usecase.YearContextResolver
 import com.flex.domain.model.YearClosing
 import com.flex.notification.ExportNotificationHelper
@@ -58,7 +63,10 @@ import javax.inject.Inject
 enum class ExportFormat { CSV, PDF }
 
 data class MonthUiState(
-    val yearMonth: YearMonth = YearMonth.now(),
+    val yearMonth: YearMonth = YearMonth.of(2026, 1),
+    val currentYearMonth: YearMonth = YearMonth.of(2026, 1),
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
+    val now: LocalTime = LocalTime.of(12, 0),
     val workDays: List<WorkDay> = emptyList(),
     val settings: Settings = Settings(),
     val workTimeRules: List<com.flex.domain.model.WorkTimeRule> = emptyList(),
@@ -91,11 +99,11 @@ data class MonthUiState(
 ) {
     /** Overtime balance available for an overtime day at [date]: balance after the previous day. */
     fun overtimeMinutesBefore(date: LocalDate): Long =
-        overtimeMinutesAfterDate.entries
-            .filter { it.key.isBefore(date) }
-            .maxByOrNull { it.key }
-            ?.value
-            ?: overtimeMinutesAtMonthStart
+        CalculateDailyOvertimeTimelineUseCase.overtimeMinutesBefore(
+            date = date,
+            overtimeAtStart = overtimeMinutesAtMonthStart,
+            overtimeAfterDate = overtimeMinutesAfterDate
+        )
 
     /** An overtime day can only be booked on days that have a work target at all. */
     fun hasDailyTarget(date: LocalDate): Boolean =
@@ -119,7 +127,11 @@ class MonthViewModel @Inject constructor(
     private val checkTimeBlockOverlap: CheckTimeBlockOverlapUseCase = CheckTimeBlockOverlapUseCase(),
     private val exportNotificationHelper: ExportNotificationHelper? = null,
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime)
+    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
+    private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver),
+    private val calculateDailyOvertimeTimeline: CalculateDailyOvertimeTimelineUseCase = CalculateDailyOvertimeTimelineUseCase(calculateFlextime),
+    private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase(),
+    private val calculateMonthTotals: CalculateMonthTotalsUseCase = CalculateMonthTotalsUseCase(calculateDayWorkTime)
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MonthUiState())
@@ -155,43 +167,11 @@ private data class MonthConfig(
                 MonthConfig(month, settings, rules, workTimeRules, closings)
             }.flatMapLatest { (month, settings, rules, workTimeRules, closings) ->
                 val closingsByYear = closings.associateBy { it.year }
-                val extraYearsFlow = when {
-                    month.year > settings.settingsYear -> {
-                        if (month.year == settings.settingsYear + 1) {
-                            runCatching { workDayRepository.getWorkDaysForYear(settings.settingsYear) }.getOrNull()
-                                ?: flowOf(emptyList())
-                        } else {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(settings.settingsYear, 1, 1),
-                                    LocalDate.of(month.year - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: flowOf(emptyList())
-                        }
-                    }
-                    month.year < settings.settingsYear && closingsByYear[month.year] == null -> {
-                        val anchorYear = closingsByYear.keys
-                            .filter { it > month.year && it < settings.settingsYear }
-                            .minOrNull() ?: settings.settingsYear
-                        if (anchorYear > month.year + 1) {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(month.year + 1, 1, 1),
-                                    LocalDate.of(anchorYear - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: flowOf(emptyList())
-                        } else {
-                            flowOf(emptyList())
-                        }
-                    }
-                    else -> flowOf(emptyList())
-                }
                 combine(
                     getMonthWorkDays(month),
-                    workDayRepository.getWorkDaysForYear(month.year),
-                    extraYearsFlow
-                ) { days, targetYearDays, extraDays ->
-                    arrayOf(month, settings, rules, workTimeRules, closingsByYear, days, targetYearDays, extraDays)
+                    observeYearContext.observeForFlextime(month.year, settings, closingsByYear, workTimeRules)
+                ) { days, yearContext ->
+                    arrayOf(month, settings, rules, workTimeRules, days, yearContext)
                 }
             }.collect { arr ->
                 @Suppress("UNCHECKED_CAST")
@@ -202,22 +182,10 @@ private data class MonthConfig(
                 @Suppress("UNCHECKED_CAST")
                 val workTimeRules = arr[3] as List<com.flex.domain.model.WorkTimeRule>
                 @Suppress("UNCHECKED_CAST")
-                val closingsByYear = arr[4] as Map<Int, YearClosing>
-                @Suppress("UNCHECKED_CAST")
-                val days = arr[5] as List<WorkDay>
-                @Suppress("UNCHECKED_CAST")
-                val targetYearDays = arr[6] as List<WorkDay>
-                @Suppress("UNCHECKED_CAST")
-                val extraDays = arr[7] as List<WorkDay>
-                val extraByYear = extraDays.groupBy { it.date.year }
-                val (effectiveSettings, yearDays) = yearContextResolver.buildFlextimeInputForYear(
-                    targetYear = month.year,
-                    settings = settings,
-                    closingsByYear = closingsByYear,
-                    targetYearWorkDays = targetYearDays,
-                    otherYearsWorkDaysLookup = { y -> extraByYear[y].orEmpty() },
-                    workTimeRules = workTimeRules
-                )
+                val days = arr[4] as List<WorkDay>
+                val yearContext = arr[5] as YearContext
+                val effectiveSettings = yearContext.effectiveSettings
+                val yearDays = yearContext.flextimeWorkDays
 
                 val rule = settingsRepository.getQuotaRuleForMonth(month, rules)
                 val qPercent = rule?.officeQuotaPercent ?: settings.officeQuotaPercent
@@ -252,23 +220,17 @@ private data class MonthConfig(
                 val requiredMin = quota.requiredOfficeMinutes
                 val totalMin = quota.adjustedMonthlyTargetMinutes
 
-                val flexByDate = mutableMapOf<LocalDate, Long>()
-                val dailyFlexByDate = mutableMapOf<LocalDate, Long>()
-                val baseFlex = calculateFlextime(previousMonthsDays, effectiveSettings, null, workTimeRules)
-                val baseFlextimeMinutes = baseFlex.totalMinutes
-                val monthStartOvertime = baseFlex.overtimeMinutes
-                var currentFlex = baseFlextimeMinutes
-                var runningOvertime = monthStartOvertime
-                val overtimeAfterByDate = mutableMapOf<LocalDate, Long>()
-                for (day in prognosisDays.sortedBy { it.date }) {
-                    val step = calculateFlextime(listOf(day), effectiveSettings.copy(initialFlextimeMinutes = 0, initialOvertimeMinutes = runningOvertime.toInt()), null, workTimeRules)
-                    val singleDayEarned = step.totalMinutes
-                    runningOvertime = step.overtimeMinutes
-                    overtimeAfterByDate[day.date] = runningOvertime
-                    dailyFlexByDate[day.date] = singleDayEarned
-                    currentFlex += singleDayEarned
-                    flexByDate[day.date] = currentFlex
-                }
+                val timeline = calculateDailyOvertimeTimeline(
+                    previousDays = previousMonthsDays,
+                    monthDays = prognosisDays,
+                    settings = effectiveSettings,
+                    workTimeRules = workTimeRules
+                )
+                val baseFlextimeMinutes = timeline.baseFlextimeMinutes
+                val monthStartOvertime = timeline.overtimeAtStart
+                val overtimeAfterByDate = timeline.overtimeAfterDate
+                val dailyFlexByDate = timeline.dailyFlextimeByDate
+                val flexByDate = timeline.cumulativeFlextimeByDate
 
                 val netByDate = resolvedDays.filter { !it.isPlanned || !isCurrentOrPast }.associate { day ->
                     val isBT = day.dayType == DayType.BUSINESS_TRIP
@@ -290,87 +252,52 @@ private data class MonthConfig(
                     if (checkTimeBlockOverlap(workDay.timeBlocks, now = LocalTime.now(clock))) workDay.date else null
                 }.toSet()
 
-                // Calculate monthly worked hours: WORK + SATURDAY_BONUS + BUSINESS_TRIP actual minutes,
-                // plus dailyWorkMinutes credit for vacation/sick (they count as worked),
-                // but NOT for flex days (those are deducted flextime, shown as deficit)
-                val workingDaysMonth = daysForCalc.filter {
-                    it.dayType in listOf(DayType.WORK, DayType.SATURDAY_BONUS, DayType.BUSINESS_TRIP)
-                }
-                val creditTypes = setOf(DayType.VACATION, DayType.SPECIAL_VACATION, DayType.SICK_DAY)
-                val creditDaysInMonth = daysForCalc.filter { it.dayType in creditTypes }
-                val actualWorkedMinutesMonth = workingDaysMonth.sumOf { day ->
-                    if (day.dayType == DayType.BUSINESS_TRIP) calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true).netMinutes
-                    else calculateDayWorkTime(day.timeBlocks).netMinutes
-                }
-                val creditMinutesMonth = creditDaysInMonth.sumOf { day ->
-                    val rule = settingsRepository.getWorkTimeRuleForDate(day.date, workTimeRules)
-                    val isWorkDay = if (rule != null) day.date.dayOfWeek in rule.workDays else true
-                    if (isWorkDay) {
-                        (rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes).toLong()
-                    } else 0L
-                }
-
-                var holidayCreditMinutes = 0L
-                for (day in 1..month.lengthOfMonth()) {
-                    val date = month.atDay(day)
-                    if (isCurrentOrPast && date.isAfter(today)) continue
-                    val ruleForDate = workTimeRules.getRuleForDate(date)
-                    val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-                    if (date.dayOfWeek in activeWorkDays && PublicHolidays.isHoliday(date)) {
-                        holidayCreditMinutes += ruleForDate?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-                    }
-                }
-
-                val totalWorkMinutesMonth = actualWorkedMinutesMonth + creditMinutesMonth + holidayCreditMinutes
-
-                // Calculate target work days for the month (active workDays per rule, including holidays)
-                var targetMinutesMonth = 0L
-                var targetMinutesToDate = 0L
-                for (day in 1..month.lengthOfMonth()) {
-                    val date = month.atDay(day)
-                    val ruleForDate = workTimeRules.getRuleForDate(date)
-                    val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-                    if (date.dayOfWeek in activeWorkDays) {
-                        val dailyTarget = (ruleForDate?.dailyWorkMinutes ?: settings.dailyWorkMinutes).toLong()
-                        targetMinutesMonth += dailyTarget
-                        if (isCurrentOrPast && !date.isAfter(today)) {
-                            targetMinutesToDate += dailyTarget
-                        }
-                    }
-                }
+                val totals = calculateMonthTotals(
+                    month = month,
+                    daysForCalc = daysForCalc,
+                    settings = settings,
+                    workTimeRules = workTimeRules,
+                    today = today,
+                    isCurrentOrPast = isCurrentOrPast
+                )
 
                 // Monthly flextime earned in this month (initialFlextime = 0, overtime = balance at month start)
                 val monthlyFlextime = calculateFlextime(daysForCalc, effectiveSettings.copy(initialFlextimeMinutes = 0, initialOvertimeMinutes = monthStartOvertime.toInt()), month, workTimeRules)
                 val differenceMinutesMonth = monthlyFlextime.totalMinutes
 
-                _uiState.value = _uiState.value.copy(
-                    yearMonth = month,
-                    workDays = days,
-                    settings = settings.copy(officeQuotaPercent = qPercent, officeQuotaMinDays = qDays),
-                    workTimeRules = workTimeRules,
-                    prognosisQuota = quota,
-                    prognosisFlextime = flextime,
-                    baseFlextimeMinutes = baseFlextimeMinutes,
-                    effectiveQuotaPercent = qPercent,
-                    effectiveQuotaMinDays = qDays,
-                    officeMinutes = officeMin,
-                    requiredOfficeMinutes = requiredMin,
-                    totalWorkMinutes = totalMin,
-                    netMinutesByDate = netByDate,
-                    dailyFlextimeByDate = dailyFlexByDate,
-                    flextimeByDate = flexByDate,
-                    hasPlannedDays = hasPlanned,
-                    actualWorkedMinutesMonth = actualWorkedMinutesMonth,
-                    workedMinutesMonth = totalWorkMinutesMonth,
-                    targetMinutesMonth = targetMinutesMonth,
-                    targetMinutesToDate = targetMinutesToDate,
-                    differenceMinutesMonth = differenceMinutesMonth,
-                    breakViolationDates = violationDates,
-                    overlappingDates = overlappingDates,
-                    overtimeMinutesAtMonthStart = monthStartOvertime,
-                    overtimeMinutesAfterDate = overtimeAfterByDate,
-                    isSpecialVacationPaidOut = effectiveSettings.specialVacationPaidOut
-                )
+                _uiState.update {
+                    it.copy(
+                        yearMonth = month,
+                        currentYearMonth = YearMonth.now(clock),
+                        today = today,
+                        now = now,
+                        workDays = days,
+                        settings = settings.copy(officeQuotaPercent = qPercent, officeQuotaMinDays = qDays),
+                        workTimeRules = workTimeRules,
+                        prognosisQuota = quota,
+                        prognosisFlextime = flextime,
+                        baseFlextimeMinutes = baseFlextimeMinutes,
+                        effectiveQuotaPercent = qPercent,
+                        effectiveQuotaMinDays = qDays,
+                        officeMinutes = officeMin,
+                        requiredOfficeMinutes = requiredMin,
+                        totalWorkMinutes = totalMin,
+                        netMinutesByDate = netByDate,
+                        dailyFlextimeByDate = dailyFlexByDate,
+                        flextimeByDate = flexByDate,
+                        hasPlannedDays = hasPlanned,
+                        actualWorkedMinutesMonth = totals.actualWorkedMinutes,
+                        workedMinutesMonth = totals.workedMinutes,
+                        targetMinutesMonth = totals.targetMinutes,
+                        targetMinutesToDate = totals.targetMinutesToDate,
+                        differenceMinutesMonth = differenceMinutesMonth,
+                        breakViolationDates = violationDates,
+                        overlappingDates = overlappingDates,
+                        overtimeMinutesAtMonthStart = monthStartOvertime,
+                        overtimeMinutesAfterDate = overtimeAfterByDate,
+                        isSpecialVacationPaidOut = effectiveSettings.specialVacationPaidOut
+                    )
+                }
             }
         }
     }
@@ -382,11 +309,11 @@ private data class MonthConfig(
     }
 
     fun previousMonth() {
-        _selectedMonth.value = _selectedMonth.value.minusMonths(1)
+        _selectedMonth.update { it.minusMonths(1) }
     }
 
     fun nextMonth() {
-        _selectedMonth.value = _selectedMonth.value.plusMonths(1)
+        _selectedMonth.update { it.plusMonths(1) }
     }
 
     fun selectMonth(month: YearMonth) {
@@ -397,15 +324,17 @@ private data class MonthConfig(
         if (PublicHolidays.isHoliday(date)) return
         viewModelScope.launch {
             val workDay = workDayRepository.getWorkDay(date).firstOrNull()
-            _uiState.value = _uiState.value.copy(
-                editingDay = workDay ?: WorkDay(date = date),
-                editingTimeBlocks = workDay?.timeBlocks ?: emptyList()
-            )
+            _uiState.update {
+                it.copy(
+                    editingDay = workDay ?: WorkDay(date = date),
+                    editingTimeBlocks = workDay?.timeBlocks ?: emptyList()
+                )
+            }
         }
     }
 
     fun clearEditing() {
-        _uiState.value = _uiState.value.copy(editingDay = null, editingTimeBlocks = emptyList())
+        _uiState.update { it.copy(editingDay = null, editingTimeBlocks = emptyList()) }
     }
 
     fun deleteDay(workDay: WorkDay) {
@@ -456,7 +385,7 @@ private data class MonthConfig(
     ) {
         viewModelScope.launch {
             val state = _uiState.value
-            if (dayType == DayType.SPECIAL_VACATION && state.isSpecialVacationPaidOut) {
+            if (dayType == DayType.SPECIAL_VACATION && checkSpecialVacationEligibility.isBlocked(date, state.isSpecialVacationPaidOut)) {
                 return@launch
             }
             val existingDay = state.editingDay

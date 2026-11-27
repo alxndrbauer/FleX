@@ -511,4 +511,30 @@ class SyncPlannedDaysWithWorkTimeRuleUseCaseTest {
         assertThat(captor.firstValue.workDayId).isEqualTo(1L)
         assertThat(captor.firstValue.endTime).isEqualTo(LocalTime.of(16, 0))
     }
+
+    @Test
+    fun `canSyncPlannedDays and detectPreviousDailyMinutes detect repeated or standard deviations`() {
+        val month = YearMonth.of(2026, 10)
+        val settings = Settings(dailyWorkMinutes = 420)
+        val rule = WorkTimeRule(id = 1L, validFrom = month, dailyWorkMinutes = 480, monthlyWorkMinutes = 0)
+        val day1 = WorkDay(
+            id = 1L,
+            date = month.atDay(5),
+            dayType = DayType.WORK,
+            isPlanned = true,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true)) // 420m (standard)
+        )
+        val day2 = WorkDay(
+            id = 2L,
+            date = month.atDay(6),
+            dayType = DayType.WORK,
+            isPlanned = true,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true)) // 480m (matches target)
+        )
+
+        assertThat(useCase.canSyncPlannedDays(listOf(day1, day2), month, listOf(rule), settings)).isTrue()
+        assertThat(useCase.detectPreviousDailyMinutes(listOf(day1, day2), month, listOf(rule), settings)).isEqualTo(420)
+        assertThat(useCase.canSyncPlannedDays(listOf(day2), month, listOf(rule), settings)).isFalse()
+        assertThat(useCase.detectPreviousDailyMinutes(listOf(day2), month, listOf(rule), settings)).isNull()
+    }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.flex.ui.format.TimeFormatters
 
 private fun Color.toVibrantOverlap(): Color {
     val hsv = FloatArray(3)
@@ -192,11 +193,6 @@ fun OfficeQuotaCard(
     val daysProgress = if (requiredDays > 0) officeDays.toFloat() / requiredDays else 0f
     val hoursProgress = if (requiredOfficeMinutes > 0) officeMinutes.toFloat() / requiredOfficeMinutes else 0f
 
-    val officeH = officeMinutes / 60
-    val officeM = officeMinutes % 60
-    val reqH = requiredOfficeMinutes / 60
-    val reqM = requiredOfficeMinutes % 60
-
     val statusText = statusTextOverride ?: if (isMet) "Quote erfüllt ✓" else "Ausstehend"
 
     ElevatedCard(
@@ -287,7 +283,7 @@ fun OfficeQuotaCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "${"%.1f".format(officePercent)}%",
+                        text = TimeFormatters.formatPercent(officePercent),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.5f).sp
@@ -354,7 +350,7 @@ fun OfficeQuotaCard(
                     label = "Stunden",
                     icon = Icons.Default.Schedule,
                     iconTint = MaterialTheme.colorScheme.secondary,
-                    valueText = "${officeH}h\u00A0${officeM}m / ${reqH}h\u00A0${reqM}m",
+                    valueText = "${TimeFormatters.formatWorkTime(officeMinutes).replace(" ", "\u00A0")} / ${TimeFormatters.formatWorkTime(requiredOfficeMinutes).replace(" ", "\u00A0")}",
                     progress = hoursProgress,
                     progressColor = MaterialTheme.colorScheme.secondary,
                     modifier = tileModifier

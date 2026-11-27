@@ -1,0 +1,31 @@
+complexity:
+  LongMethod:
+    active: true
+    allowedLines: 60
+  LargeClass:
+    active: true
+    allowedLines: 600
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 15
+  TooManyFunctions:
+    active: true
+    allowedFunctionsPerFile: 15
+    allowedFunctionsPerClass: 15
+    allowedFunctionsPerInterface: 15
+    allowedFunctionsPerObject: 15
+    allowedFunctionsPerEnum: 15
+
+style:
+  UnusedPrivateClass:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+    ignoreAnnotated:
+      - "Preview"
+  UnusedPrivateProperty:
+    active: true
+
+exceptions:
+  SwallowedException:
+    active: true

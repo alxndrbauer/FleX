@@ -1,6 +1,7 @@
 package com.flex.widget
 
 import com.flex.domain.model.WorkLocation
+import java.time.LocalDate
 import java.time.LocalTime
 
 data class WidgetState(
@@ -16,6 +17,7 @@ data class WidgetState(
     val targetOfficeDays: Int = 8,
     val isQuotaMet: Boolean = false,
     val projectedEndTime: LocalTime? = null,
-    val breakMinutesToday: Long = 0L
+    val breakMinutesToday: Long = 0L,
+    val today: LocalDate = LocalDate.of(2026, 1, 1)
 )
 

@@ -514,6 +514,40 @@ class CalculateQuotaUseCaseTest {
         assertThat(augResult.officePercent).isEqualTo(0.0)
     }
 
+    @Test
+    fun `neutral day on weekend without WorkTimeRule does not deduct from monthly target`() {
+        // 2026-02-07 is a Saturday
+        val saturdayVacation = createWorkDay(
+            date = LocalDate.of(2026, 2, 7),
+            location = WorkLocation.OFFICE,
+            dayType = DayType.VACATION
+        )
+
+        val result = useCase(
+            workDays = listOf(saturdayVacation),
+            settings = settings,
+            yearMonth = YearMonth.of(2026, 2),
+            workTimeRules = emptyList()
+        )
+
+        assertThat(result.adjustedMonthlyTargetMinutes).isEqualTo(settings.monthlyWorkMinutes.toLong())
+    }
+
+    @Test
+    fun `remainingWorkDays excludes public holidays`() {
+        // 2026-12-23 (Wed): remaining days in Dec 2026 are 24 (Heiligabend), 25 (1. Weihnachtstag),
+        // 26 (Sat/2. Weihnachtstag), 27 (Sun), 28 (Mon), 29 (Tue), 30 (Wed), 31 (Silvester).
+        // Only 28, 29, 30 are non-holiday workdays = 3.
+        val decUseCase = CalculateQuotaUseCase(
+            calculateDayWorkTime = calculateDayWorkTime,
+            clock = fixedClock(date = LocalDate.of(2026, 12, 23))
+        )
+
+        val result = decUseCase(emptyList(), settings, YearMonth.of(2026, 12))
+
+        assertThat(result.remainingWorkDays).isEqualTo(3)
+    }
+
     // Helper function
     private fun createWorkDay(
         date: LocalDate,

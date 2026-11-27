@@ -19,7 +19,6 @@ import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.CheckBreakViolationUseCase
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import com.flex.testing.bddScenario
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -41,7 +40,6 @@ class FullWorkDayE2EBddTest {
     private lateinit var calculateFlextimeUseCase: CalculateFlextimeUseCase
     private lateinit var calculateQuotaUseCase: CalculateQuotaUseCase
     private lateinit var checkBreakViolationUseCase: CheckBreakViolationUseCase
-    private lateinit var saveWorkDayUseCase: SaveWorkDayUseCase
 
     @Before
     fun setup() {
@@ -55,7 +53,6 @@ class FullWorkDayE2EBddTest {
         calculateFlextimeUseCase = CalculateFlextimeUseCase(calculateDayWorkTimeUseCase)
         calculateQuotaUseCase = CalculateQuotaUseCase(calculateDayWorkTimeUseCase)
         checkBreakViolationUseCase = CheckBreakViolationUseCase()
-        saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
     }
 
     @After
@@ -93,7 +90,7 @@ class FullWorkDayE2EBddTest {
                     isPlanned = false,
                     timeBlocks = listOf(morningBlock)
                 )
-                val workDayId = saveWorkDayUseCase(day)
+                val workDayId = workDayRepository.saveWorkDay(day)
                 workDayRepository.saveTimeBlock(morningBlock.copy(workDayId = workDayId))
             }
 

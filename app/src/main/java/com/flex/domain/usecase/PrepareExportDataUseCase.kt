@@ -1,17 +1,16 @@
 package com.flex.domain.usecase
 
-import com.flex.domain.model.DEFAULT_WORK_DAYS
 import com.flex.domain.model.DayType
 import com.flex.domain.model.ExportBlockRow
 import com.flex.domain.model.ExportData
 import com.flex.domain.model.ExportDayRow
 import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
-import com.flex.domain.model.WorkTimeRule
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.firstOrNull
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.YearMonth
 import javax.inject.Inject
@@ -31,22 +30,13 @@ class PrepareExportDataUseCase @Inject constructor(
         var totalNet = 0L
         var totalTarget = 0L
 
-        fun getRule(date: java.time.LocalDate): WorkTimeRule? {
-            return settingsRepository.getWorkTimeRuleForDate(date, workTimeRules)
-        }
-
-        fun getDailyTarget(date: java.time.LocalDate): Int {
-            return getRule(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-        }
-
         for (day in 1..yearMonth.lengthOfMonth()) {
             val date = yearMonth.atDay(day)
             val workDay = workDayMap[date]
-            val rule = getRule(date)
-            val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
+            val activeWorkDays = workTimeRules.effectiveWorkDays(date)
             val isScheduledWorkDay = date.dayOfWeek in activeWorkDays
             val isHoliday = PublicHolidays.isHoliday(date)
-            val dailyTarget = getDailyTarget(date)
+            val dailyTarget = workTimeRules.effectiveDailyTarget(date, settings)
 
             if (workDay != null) {
                 val result = if (workDay.dayType == DayType.BUSINESS_TRIP) {
@@ -61,7 +51,7 @@ class PrepareExportDataUseCase @Inject constructor(
                 val startTime = allBlocks.firstOrNull()?.startTime
                 val endTime = completedBlocks.lastOrNull()?.endTime
 
-                val isWorkType = workDay.dayType in listOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS)
+                val isWorkType = workDay.dayType.isWorkLike
                 val distinctLocations = completedBlocks.map { it.location }.distinct()
                 val hasMultipleLocations = isWorkType && distinctLocations.size > 1
 

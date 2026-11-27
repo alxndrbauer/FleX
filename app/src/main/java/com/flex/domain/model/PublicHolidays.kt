@@ -1,11 +1,12 @@
 package com.flex.domain.model
 
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 
 object PublicHolidays {
 
     // External cache set by HolidaySyncService
-    private val externalCache = mutableMapOf<Int, Map<LocalDate, String>>()
+    private val externalCache = ConcurrentHashMap<Int, Map<LocalDate, String>>()
 
     fun updateCache(year: Int, holidays: Map<LocalDate, String>) {
         externalCache[year] = holidays

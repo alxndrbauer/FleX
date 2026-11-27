@@ -9,6 +9,7 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.repository.observeYearClosingsOrEmpty
+import com.flex.domain.usecase.BuildYearOverviewUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,9 +20,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
 
 data class DayHeatmapEntry(
@@ -63,9 +66,10 @@ data class YearMonthTileData(
 )
 
 data class YearOverviewUiState(
-    val year: Int = LocalDate.now().year,
+    val year: Int = 2026,
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
     val heatmapEntries: Map<LocalDate, DayHeatmapEntry> = emptyMap(),
-    val summary: YearSummary = YearSummary(year = LocalDate.now().year),
+    val summary: YearSummary = YearSummary(year = 2026),
     val monthSummaries: List<YearMonthTileData> = emptyList(),
     val dailyWorkMinutes: Int = 426
 )
@@ -76,7 +80,8 @@ class YearOverviewViewModel @Inject constructor(
     private val getSettings: GetSettingsUseCase,
     private val calculateDayWorkTime: CalculateDayWorkTimeUseCase,
     private val settingsRepository: SettingsRepository? = null,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val buildYearOverview: BuildYearOverviewUseCase = BuildYearOverviewUseCase(calculateDayWorkTime)
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(YearOverviewUiState())
@@ -88,8 +93,8 @@ class YearOverviewViewModel @Inject constructor(
         loadData()
     }
 
-    fun previousYear() { _year.value-- }
-    fun nextYear() { _year.value++ }
+    fun previousYear() { _year.update { it - 1 } }
+    fun nextYear() { _year.update { it + 1 } }
     fun selectYear(year: Int) { _year.value = year }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -104,126 +109,62 @@ class YearOverviewViewModel @Inject constructor(
                     rulesFlow,
                     closingsFlow
                 ) { workDays, settings, workTimeRules, closings ->
-                    val closing = closings.find { it.year == year }
-                    val holidays = PublicHolidays.getHolidaysForYear(year)
-                    val workDayMap = workDays.filter { !it.isPlanned }.associateBy { it.date }
-
-                    // Build heatmap entries for all days of the year
-                    val entries = mutableMapOf<LocalDate, DayHeatmapEntry>()
-                    val jan1 = LocalDate.of(year, 1, 1)
-                    val dec31 = LocalDate.of(year, 12, 31)
-                    var d = jan1
-                    while (!d.isAfter(dec31)) {
-                        val wd = workDayMap[d]
-                        val holidayName = holidays[d]
-                        val netMin = if (wd != null) {
-                            if (wd.dayType == DayType.BUSINESS_TRIP) calculateDayWorkTime(wd.timeBlocks, isBusinessTrip = true).netMinutes
-                            else calculateDayWorkTime(wd.timeBlocks).netMinutes
-                        } else 0L
-
-                        val rule = settingsRepository?.getWorkTimeRuleForDate(d, workTimeRules)
-                        val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-                        val isScheduledWorkDay = d.dayOfWeek in activeWorkDays
-                        val dailyTarget = rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-
-                        entries[d] = DayHeatmapEntry(
-                            date = d,
-                            dayType = wd?.dayType,
-                            isPublicHoliday = holidayName != null,
-                            holidayName = holidayName,
-                            netMinutes = netMin,
-                            location = wd?.location ?: WorkLocation.HOME_OFFICE,
-                            isPlanned = wd?.isPlanned ?: false,
-                            isScheduledWorkDay = isScheduledWorkDay,
-                            dailyTargetMinutes = dailyTarget
-                        )
-                        d = d.plusDays(1)
-                    }
-
-                    // Build summary
-                    val actualDays = workDays.filter { !it.isPlanned }
-                    val workDaysCount = actualDays.count { it.dayType == DayType.WORK }
-                    val totalWorkMinutes = actualDays
-                        .filter { it.dayType in listOf(DayType.WORK, DayType.SATURDAY_BONUS, DayType.BUSINESS_TRIP) }
-                        .sumOf {
-                            if (it.dayType == DayType.BUSINESS_TRIP) calculateDayWorkTime(it.timeBlocks, isBusinessTrip = true).netMinutes
-                            else calculateDayWorkTime(it.timeBlocks).netMinutes
-                        }
-
-                    val (officeDays, hoDays) = calculateOfficeAndHoDays(actualDays)
-
-                    val summary = YearSummary(
+                    val data = buildYearOverview(
                         year = year,
-                        totalWorkDays = workDaysCount,
-                        totalWorkMinutes = totalWorkMinutes,
-                        vacationDays = actualDays.count { it.dayType == DayType.VACATION },
-                        specialVacationDays = actualDays.count { it.dayType == DayType.SPECIAL_VACATION },
-                        specialVacationPaidOut = closing?.specialVacationPaidOut
-                            ?: (settings.specialVacationPaidOut && (settings.settingsYear == year)),
-                        sickDays = actualDays.count { it.dayType == DayType.SICK_DAY },
-                        flexDays = actualDays.count { it.dayType == DayType.FLEX_DAY },
-                        saturdayBonusDays = actualDays.count { it.dayType == DayType.SATURDAY_BONUS },
-                        businessTripDays = actualDays.count { it.dayType == DayType.BUSINESS_TRIP },
-                        publicHolidayCount = holidays.count { it.key.year == year },
-                        officeWorkDays = officeDays,
-                        homeOfficeWorkDays = hoDays
+                        workDays = workDays,
+                        settings = settings,
+                        workTimeRules = workTimeRules,
+                        closings = closings,
+                        currentMonth = YearMonth.now(clock)
                     )
-
-                    val nowMonth = java.time.YearMonth.now(clock)
-                    val actualDaysByMonth = actualDays.groupBy { it.date.monthValue }
-                    val monthSummaries = (1..12).map { monthNum ->
-                        val ym = java.time.YearMonth.of(year, monthNum)
-                        val mDays = actualDaysByMonth[monthNum] ?: emptyList()
-                        val mWorkDaysCount = mDays.count { it.dayType == DayType.WORK }
-                        val mTotalWorkMinutes = mDays
-                            .filter { it.dayType in listOf(DayType.WORK, DayType.SATURDAY_BONUS, DayType.BUSINESS_TRIP) }
-                            .sumOf {
-                                if (it.dayType == DayType.BUSINESS_TRIP) calculateDayWorkTime(it.timeBlocks, isBusinessTrip = true).netMinutes
-                                else calculateDayWorkTime(it.timeBlocks).netMinutes
-                            }
-
-                        val (mOfficeDays, mHoDays) = calculateOfficeAndHoDays(mDays)
-
-                        YearMonthTileData(
-                            yearMonth = ym,
-                            workDays = mWorkDaysCount,
-                            totalWorkMinutes = mTotalWorkMinutes,
-                            officeDays = mOfficeDays,
-                            homeOfficeDays = mHoDays,
-                            vacationDays = mDays.count { it.dayType == DayType.VACATION },
-                            isFuture = ym.isAfter(nowMonth)
-                        )
-                    }
-
                     YearOverviewUiState(
-                        year = year,
-                        heatmapEntries = entries,
-                        summary = summary,
-                        monthSummaries = monthSummaries,
-                        dailyWorkMinutes = settings.dailyWorkMinutes
+                        year = data.year,
+                        today = LocalDate.now(clock),
+                        heatmapEntries = data.heatmapEntries.mapValues { (_, day) ->
+                            DayHeatmapEntry(
+                                date = day.date,
+                                dayType = day.dayType,
+                                isPublicHoliday = day.isPublicHoliday,
+                                holidayName = day.holidayName,
+                                netMinutes = day.netMinutes,
+                                location = day.location,
+                                isPlanned = day.isPlanned,
+                                isScheduledWorkDay = day.isScheduledWorkDay,
+                                dailyTargetMinutes = day.dailyTargetMinutes
+                            )
+                        },
+                        summary = YearSummary(
+                            year = data.summary.year,
+                            totalWorkDays = data.summary.totalWorkDays,
+                            totalWorkMinutes = data.summary.totalWorkMinutes,
+                            vacationDays = data.summary.vacationDays,
+                            specialVacationDays = data.summary.specialVacationDays,
+                            specialVacationPaidOut = data.summary.specialVacationPaidOut,
+                            sickDays = data.summary.sickDays,
+                            flexDays = data.summary.flexDays,
+                            saturdayBonusDays = data.summary.saturdayBonusDays,
+                            businessTripDays = data.summary.businessTripDays,
+                            publicHolidayCount = data.summary.publicHolidayCount,
+                            officeWorkDays = data.summary.officeWorkDays,
+                            homeOfficeWorkDays = data.summary.homeOfficeWorkDays
+                        ),
+                        monthSummaries = data.monthTiles.map { tile ->
+                            YearMonthTileData(
+                                yearMonth = tile.yearMonth,
+                                workDays = tile.workDays,
+                                totalWorkMinutes = tile.totalWorkMinutes,
+                                officeDays = tile.officeDays,
+                                homeOfficeDays = tile.homeOfficeDays,
+                                vacationDays = tile.vacationDays,
+                                isFuture = tile.isFuture
+                            )
+                        },
+                        dailyWorkMinutes = data.dailyWorkMinutes
                     )
                 }
             }.collect { state ->
                 _uiState.value = state
             }
         }
-    }
-
-    private fun calculateOfficeAndHoDays(days: List<com.flex.domain.model.WorkDay>): Pair<Int, Int> {
-        var officeDays = 0
-        var hoDays = 0
-        days.filter { it.dayType == DayType.WORK }.forEach { day ->
-            val blocks = day.timeBlocks.filter { it.endTime != null }
-            if (blocks.isEmpty()) {
-                if (day.location == WorkLocation.OFFICE) officeDays++ else hoDays++
-            } else {
-                val offMin = blocks.filter { it.location == WorkLocation.OFFICE }
-                    .sumOf { java.time.Duration.between(it.startTime, it.endTime!!).toMinutes() }
-                val hoMin = blocks.filter { it.location == WorkLocation.HOME_OFFICE }
-                    .sumOf { java.time.Duration.between(it.startTime, it.endTime!!).toMinutes() }
-                if (offMin >= hoMin) officeDays++ else hoDays++
-            }
-        }
-        return officeDays to hoDays
     }
 }

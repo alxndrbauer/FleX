@@ -25,9 +25,12 @@ import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.model.BreakCheckResult
 import com.flex.domain.usecase.CheckBreakViolationUseCase
 import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
+import com.flex.automation.WorkSessionCoordinator
+import com.flex.data.local.PausePreferences
 import com.flex.data.local.WhatsNewPreferences
+import com.flex.domain.usecase.AutoClockOutUseCase
 import com.flex.notification.BreakWarningScheduler
-import com.flex.notification.WorkTimerService
+import com.flex.widget.WidgetUpdater
 import android.content.Context
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,13 +104,32 @@ class HomeViewModelTest : BaseUnitTest() {
 
     private lateinit var viewModel: HomeViewModel
 
-    private fun createViewModel() = HomeViewModel(
-        context, workDayRepository, settingsRepository, getMonthWorkDays,
-        getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-        dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-        whatsNewPreferences, backupPreferences, autoBookPlannedDays,
-        checkTimeBlockOverlap, clock = fixedClock()
-    )
+    private fun createViewModel(): HomeViewModel {
+        val pausePrefs = org.mockito.kotlin.mock<PausePreferences>()
+        val coordinator = WorkSessionCoordinator(
+            context = context,
+            clock = fixedClock(),
+            workDayRepository = workDayRepository,
+            settingsRepository = settingsRepository,
+            pausePreferences = pausePrefs,
+            clockInUseCase = org.mockito.kotlin.mock(),
+            autoClockInUseCase = org.mockito.kotlin.mock(),
+            autoClockOutUseCase = AutoClockOutUseCase(workDayRepository, pausePrefs, fixedClock()),
+            pauseWorkUseCase = org.mockito.kotlin.mock(),
+            switchLocationUseCase = org.mockito.kotlin.mock(),
+            undoAutoClockUseCase = org.mockito.kotlin.mock(),
+            breakWarningScheduler = breakWarningScheduler,
+            dataChangeEventBus = dataChangeEventBus,
+            widgetUpdater = org.mockito.kotlin.mock<WidgetUpdater>()
+        )
+        return HomeViewModel(
+            workDayRepository, settingsRepository, getMonthWorkDays,
+            getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
+            dataChangeEventBus, checkBreakViolation, coordinator,
+            whatsNewPreferences, PermissionStatusChecker(context, backupPreferences),
+            autoBookPlannedDays, checkTimeBlockOverlap, clock = fixedClock()
+        )
+    }
 
     @BeforeEach
     override fun setUp() {
@@ -1383,14 +1405,14 @@ class HomeViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `onResume calls autoBookPlannedDays and checkPermissions`() = runTest {
+    fun `onResume checks permissions without re-running autoBookPlannedDays`() = runTest {
         viewModel = createViewModel()
         advanceUntilIdle()
 
         viewModel.onResume()
         advanceUntilIdle()
 
-        verify(autoBookPlannedDays, org.mockito.kotlin.times(2)).invoke(any())
+        verify(autoBookPlannedDays, org.mockito.kotlin.times(1)).invoke(any())
     }
 
     // ========== Overlap Warning Tests ==========
@@ -1743,6 +1765,23 @@ class HomeViewModelTest : BaseUnitTest() {
         advanceUntilIdle()
 
         verify(breakWarningScheduler).cancelWarning()
+    }
+
+    @Test
+    fun `refreshFlextimeData triggers reload and updates flextime balance`() = runTest {
+        val initialBalance = FlextimeBalance(overtimeMinutes = 60L)
+        val updatedBalance = FlextimeBalance(overtimeMinutes = 120L)
+        whenever(calculateFlextime(any(), any(), any(), any())).thenReturn(initialBalance)
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.flextimeBalance).isEqualTo(initialBalance)
+
+        whenever(calculateFlextime(any(), any(), any(), any())).thenReturn(updatedBalance)
+        viewModel.refreshFlextimeData()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.flextimeBalance).isEqualTo(updatedBalance)
     }
 }
 

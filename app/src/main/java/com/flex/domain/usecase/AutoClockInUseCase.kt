@@ -1,11 +1,11 @@
 package com.flex.domain.usecase
 
-import com.flex.data.local.GeofencePreferences
 import com.flex.domain.model.AutoClockInPlannedDaySnapshot
 import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
+import com.flex.domain.repository.AutoClockStateRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -15,7 +15,7 @@ import javax.inject.Inject
 
 class AutoClockInUseCase @Inject constructor(
     private val workDayRepository: WorkDayRepository,
-    private val geofencePreferences: GeofencePreferences,
+    private val autoClockStateRepository: AutoClockStateRepository,
     private val clock: Clock = Clock.systemDefaultZone()
 ) {
     suspend operator fun invoke(): Long? {
@@ -30,7 +30,7 @@ class AutoClockInUseCase @Inject constructor(
             ?.filter { it.isDuration }
             .orEmpty()
 
-        geofencePreferences.lastAutoClockInPlannedDaySnapshot = existingDay
+        autoClockStateRepository.lastAutoClockInPlannedDaySnapshot = existingDay
             ?.takeIf { it.isPlanned }
             ?.let {
                 AutoClockInPlannedDaySnapshot(
@@ -58,7 +58,7 @@ class AutoClockInUseCase @Inject constructor(
         val blockId = workDayRepository.saveTimeBlock(
             TimeBlock(workDayId = workDayId, startTime = now, location = WorkLocation.OFFICE)
         )
-        geofencePreferences.lastAutoTimeBlockId = blockId
+        autoClockStateRepository.lastAutoTimeBlockId = blockId
         return blockId
     }
 }

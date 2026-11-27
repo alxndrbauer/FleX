@@ -35,12 +35,9 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.Alignment
@@ -66,13 +63,18 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import java.time.YearMonth
 import com.flex.ui.about.AboutScreen
 import com.flex.ui.analytics.AnalyticsScreen
 import com.flex.ui.backup.BackupScreen
@@ -96,13 +98,31 @@ sealed class Screen(
     val route: String,
     val title: String,
     val icon: ImageVector,
-    val outlinedIcon: ImageVector = icon
+    val outlinedIcon: ImageVector = icon,
+    val baseRoute: String = route
 ) {
     data object Home : Screen("home", "Heute", Icons.Default.Home, Icons.Outlined.Home)
-    data object Month : Screen("month", "Monat", Icons.Default.CalendarMonth, Icons.Outlined.CalendarMonth)
-    data object Planning : Screen("planning", "Planung", Icons.Default.EditCalendar, Icons.Outlined.EditCalendar)
+    data object Month : Screen(
+        route = "month?yearMonth={yearMonth}",
+        title = "Monat",
+        icon = Icons.Default.CalendarMonth,
+        outlinedIcon = Icons.Outlined.CalendarMonth,
+        baseRoute = "month"
+    ) {
+        fun createRoute(yearMonth: YearMonth? = null): String =
+            if (yearMonth != null) "month?yearMonth=$yearMonth" else "month"
+    }
+    data object Planning : Screen(
+        route = "planning?yearMonth={yearMonth}",
+        title = "Planung",
+        icon = Icons.Default.EditCalendar,
+        outlinedIcon = Icons.Outlined.EditCalendar,
+        baseRoute = "planning"
+    ) {
+        fun createRoute(yearMonth: YearMonth? = null): String =
+            if (yearMonth != null) "planning?yearMonth=$yearMonth" else "planning"
+    }
     data object Dashboard : Screen("dashboard", "Dashboard", Icons.Default.Dashboard, Icons.Outlined.Dashboard)
-    data object Quota : Screen("quota", "Quote", Icons.Default.Dashboard, Icons.Outlined.Dashboard)
     data object Analytics : Screen("analytics", "Analytics", Icons.Default.BarChart)
     data object Year : Screen("year", "Jahr", Icons.Default.CalendarViewMonth)
     data object Settings : Screen("settings", "Einstellungen", Icons.Default.Settings)
@@ -135,15 +155,14 @@ fun FlexNavGraph(
     onboardingCompleted: Boolean = true,
     onOnboardingFinished: () -> Unit = {},
     onOnboardingReset: () -> Unit = {},
-    initialRoute: String? = null
+    initialRoute: String? = null,
+    navController: NavHostController = rememberNavController()
 ) {
-    val navController = rememberNavController()
     val sheetState = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     var isNavBarVisible by remember { mutableStateOf(true) }
     var cumulativeScroll by remember { mutableFloatStateOf(0f) }
-    var targetNavMonth by remember { mutableStateOf<java.time.YearMonth?>(null) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -191,114 +210,9 @@ fun FlexNavGraph(
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             showBottomSheet = false
                         }
-                        navController.navigate(screen.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navController.navigateTopLevel(screen.baseRoute)
                     }
                 )
-            }
-        }
-    }
-
-    @Composable
-    fun AppNavHost(modifier: Modifier = Modifier) {
-        NavHost(
-            navController = navController,
-            startDestination = if (onboardingCompleted) (initialRoute ?: Screen.Home.route) else Screen.Onboarding.route,
-            modifier = modifier,
-            enterTransition = {
-                fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { 40 }
-            },
-            exitTransition = { fadeOut(tween(200, easing = FastOutSlowInEasing)) },
-            popEnterTransition = {
-                fadeIn(tween(280, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { -40 }
-            },
-            popExitTransition = { fadeOut(tween(200, easing = FastOutSlowInEasing)) }
-        ) {
-            composable(Screen.Onboarding.route) {
-                OnboardingScreen(
-                    onFinish = {
-                        onOnboardingFinished()
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Onboarding.route) { inclusive = true }
-                        }
-                    }
-                )
-            }
-            composable(Screen.Home.route) {
-                HomeScreen(
-                    onNavigateToAbout = { navController.navigate(Screen.About.route) },
-                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
-                )
-            }
-            composable(Screen.Month.route) {
-                MonthScreen(
-                    initialMonth = targetNavMonth,
-                    onInitialMonthConsumed = { targetNavMonth = null }
-                )
-            }
-            composable(Screen.Planning.route) {
-                PlanningScreen(
-                    initialMonth = targetNavMonth,
-                    onInitialMonthConsumed = { targetNavMonth = null }
-                )
-            }
-            composable(Screen.Dashboard.route) { DashboardScreen() }
-            composable(Screen.Quota.route) { DashboardScreen() }
-            composable(Screen.Analytics.route) { AnalyticsScreen() }
-            composable(Screen.Year.route) {
-                YearOverviewScreen(
-                    onNavigateToMonth = { ym ->
-                        targetNavMonth = ym
-                        navController.navigate(Screen.Month.route)
-                    },
-                    onNavigateToPlanning = { ym ->
-                        targetNavMonth = ym
-                        navController.navigate(Screen.Planning.route)
-                    }
-                )
-            }
-            composable(Screen.Settings.route) {
-                SettingsScreen(
-                    onNavigateToBackup = { navController.navigate(Screen.Backup.route) },
-                    onNavigateToAbout = { navController.navigate(Screen.About.route) },
-                    onNavigateToGeofence = { navController.navigate(Screen.GeofenceSettings.route) },
-                    onNavigateToWifi = { navController.navigate(Screen.WifiSettings.route) },
-                    onNavigateToCalendar = { navController.navigate(Screen.CalendarSettings.route) },
-                    onNavigateToQuotaRules = { navController.navigate(Screen.QuotaRules.route) },
-                    onNavigateToWorkTimeRules = { navController.navigate(Screen.WorkTimeRules.route) },
-                    onShowOnboarding = {
-                        onOnboardingReset()
-                        navController.navigate(Screen.Onboarding.route)
-                    }
-                )
-            }
-            subScreenComposable(Screen.Backup.route) {
-                BackupScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.About.route) {
-                AboutScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.GeofenceSettings.route) {
-                GeofenceSettingsScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.WifiSettings.route) {
-                WifiSettingsScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.CalendarSettings.route) {
-                CalendarSettingsScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.QuotaRules.route) {
-                QuotaRulesScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            subScreenComposable(Screen.WorkTimeRules.route) {
-                WorkTimeRulesScreen(onNavigateBack = { navController.popBackStack() })
             }
         }
     }
@@ -309,7 +223,6 @@ fun FlexNavGraph(
             Screen.Month.route,
             Screen.Planning.route,
             Screen.Dashboard.route,
-            Screen.Quota.route,
             Screen.Analytics.route,
             Screen.Year.route,
             Screen.Settings.route
@@ -318,8 +231,8 @@ fun FlexNavGraph(
     val isTopLevelDestination = currentDestination?.route in topLevelRoutes
 
     CompositionLocalProvider(LocalFloatingNavVisible provides (isTopLevelDestination && isNavBarVisible)) {
-        if (isExpandedScreen) {
-            Row(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (isExpandedScreen) {
                 NavigationRail {
                     bottomNavItems.forEach { screen ->
                         val isSelected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
@@ -335,13 +248,7 @@ fun FlexNavGraph(
                             label = { Text(screen.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                             selected = isSelected,
                             onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navController.navigateTopLevel(screen.baseRoute)
                             }
                         )
                     }
@@ -363,50 +270,192 @@ fun FlexNavGraph(
                         onClick = { showBottomSheet = true }
                     )
                 }
-
-                Box(modifier = Modifier.weight(1f)) {
-                    AppNavHost()
-                }
             }
-        } else {
+
             Box(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                AppNavHost()
-
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isTopLevelDestination && isNavBarVisible,
-                    enter = androidx.compose.animation.slideInVertically(
-                        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-                    ) { it } + fadeIn(tween(200)),
-                    exit = androidx.compose.animation.slideOutVertically(
-                        tween(200, easing = FastOutSlowInEasing)
-                    ) { it } + fadeOut(tween(180)),
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                ) {
-                    val isMoreSelected = currentDestination?.hierarchy?.any { dest ->
-                        moreItems.any { it.route == dest.route }
-                    } == true
-                    FloatingNavigationBar(
-                        items = bottomNavItems,
-                        currentDestination = currentDestination,
-                        moreSelected = isMoreSelected,
-                        onItemClick = { screen ->
-                            navController.navigate(screen.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        onMoreClick = { showBottomSheet = true }
+                    .then(
+                        if (!isExpandedScreen) Modifier.nestedScroll(nestedScrollConnection) else Modifier
                     )
+            ) {
+                AppNavHost(
+                    navController = navController,
+                    onboardingCompleted = onboardingCompleted,
+                    initialRoute = initialRoute,
+                    onOnboardingFinished = onOnboardingFinished,
+                    onOnboardingReset = onOnboardingReset
+                )
+
+                if (!isExpandedScreen) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isTopLevelDestination && isNavBarVisible,
+                        enter = androidx.compose.animation.slideInVertically(
+                            spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                        ) { it } + fadeIn(tween(200)),
+                        exit = androidx.compose.animation.slideOutVertically(
+                            tween(200, easing = FastOutSlowInEasing)
+                        ) { it } + fadeOut(tween(180)),
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        val isMoreSelected = currentDestination?.hierarchy?.any { dest ->
+                            moreItems.any { it.route == dest.route }
+                        } == true
+                        FloatingNavigationBar(
+                            items = bottomNavItems,
+                            currentDestination = currentDestination,
+                            moreSelected = isMoreSelected,
+                            onItemClick = { screen ->
+                                navController.navigateTopLevel(screen.baseRoute)
+                            },
+                            onMoreClick = { showBottomSheet = true }
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppNavHost(
+    navController: NavHostController,
+    onboardingCompleted: Boolean,
+    initialRoute: String?,
+    onOnboardingFinished: () -> Unit,
+    onOnboardingReset: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavHost(
+        navController = navController,
+        startDestination = if (onboardingCompleted) (initialRoute ?: Screen.Home.route) else Screen.Onboarding.route,
+        modifier = modifier,
+        enterTransition = {
+            fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { 40 }
+        },
+        exitTransition = { fadeOut(tween(200, easing = FastOutSlowInEasing)) },
+        popEnterTransition = {
+            fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { -40 }
+        },
+        popExitTransition = { fadeOut(tween(200, easing = FastOutSlowInEasing)) }
+    ) {
+        composable(Screen.Onboarding.route) {
+            OnboardingScreen(
+                onFinish = {
+                    onOnboardingFinished()
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(Screen.Home.route) {
+            HomeScreen(
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
+            )
+        }
+        composable(
+            route = Screen.Month.route,
+            arguments = listOf(
+                navArgument("yearMonth") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val initialMonth = backStackEntry.arguments
+                ?.getString("yearMonth")
+                ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+            MonthScreen(
+                initialMonth = initialMonth,
+                onInitialMonthConsumed = {
+                    backStackEntry.arguments?.remove("yearMonth")
+                }
+            )
+        }
+        composable(
+            route = Screen.Planning.route,
+            arguments = listOf(
+                navArgument("yearMonth") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val initialMonth = backStackEntry.arguments
+                ?.getString("yearMonth")
+                ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+            PlanningScreen(
+                initialMonth = initialMonth,
+                onInitialMonthConsumed = {
+                    backStackEntry.arguments?.remove("yearMonth")
+                }
+            )
+        }
+        composable(Screen.Dashboard.route) { DashboardScreen() }
+        composable(Screen.Analytics.route) { AnalyticsScreen() }
+        composable(Screen.Year.route) {
+            YearOverviewScreen(
+                onNavigateToMonth = { ym ->
+                    navController.navigate(Screen.Month.createRoute(ym))
+                },
+                onNavigateToPlanning = { ym ->
+                    navController.navigate(Screen.Planning.createRoute(ym))
+                }
+            )
+        }
+        composable(Screen.Settings.route) {
+            SettingsScreen(
+                onNavigateToBackup = { navController.navigate(Screen.Backup.route) },
+                onNavigateToAbout = { navController.navigate(Screen.About.route) },
+                onNavigateToGeofence = { navController.navigate(Screen.GeofenceSettings.route) },
+                onNavigateToWifi = { navController.navigate(Screen.WifiSettings.route) },
+                onNavigateToCalendar = { navController.navigate(Screen.CalendarSettings.route) },
+                onNavigateToQuotaRules = { navController.navigate(Screen.QuotaRules.route) },
+                onNavigateToWorkTimeRules = { navController.navigate(Screen.WorkTimeRules.route) },
+                onShowOnboarding = {
+                    onOnboardingReset()
+                    navController.navigate(Screen.Onboarding.route)
+                }
+            )
+        }
+        subScreenComposable(Screen.Backup.route) {
+            BackupScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.About.route) {
+            AboutScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.GeofenceSettings.route) {
+            GeofenceSettingsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.WifiSettings.route) {
+            WifiSettingsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.CalendarSettings.route) {
+            CalendarSettingsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.QuotaRules.route) {
+            QuotaRulesScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        subScreenComposable(Screen.WorkTimeRules.route) {
+            WorkTimeRulesScreen(onNavigateBack = { navController.popBackStack() })
+        }
+    }
+}
+
+private fun NavController.navigateTopLevel(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

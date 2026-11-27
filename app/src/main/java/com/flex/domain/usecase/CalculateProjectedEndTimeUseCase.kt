@@ -1,27 +1,30 @@
 package com.flex.domain.usecase
 
+import com.flex.domain.model.BreakPolicy
 import com.flex.domain.model.ProjectedEndTime
 import com.flex.domain.model.TimeBlock
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalTime
 import javax.inject.Inject
 
 class CalculateProjectedEndTimeUseCase @Inject constructor(
-    private val calculateDayWorkTime: CalculateDayWorkTimeUseCase
+    private val calculateDayWorkTime: CalculateDayWorkTimeUseCase,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) {
-    constructor() : this(CalculateDayWorkTimeUseCase())
+    constructor() : this(CalculateDayWorkTimeUseCase(), Clock.systemDefaultZone())
 
     companion object {
-        const val THRESHOLD_6H = 360L
-        const val THRESHOLD_9H = 540L
-        const val BREAK_30_MIN = 30L
-        const val BREAK_45_MIN = 45L
+        const val THRESHOLD_6H = BreakPolicy.THRESHOLD_6H_MINUTES
+        const val THRESHOLD_9H = BreakPolicy.THRESHOLD_9H_MINUTES
+        const val BREAK_30_MIN = BreakPolicy.BREAK_30_MINUTES
+        const val BREAK_45_MIN = BreakPolicy.BREAK_45_MINUTES
     }
 
     operator fun invoke(
         timeBlocks: List<TimeBlock>,
         dailyTargetMinutes: Int,
-        now: LocalTime = LocalTime.now(),
+        now: LocalTime = LocalTime.now(clock),
         isBusinessTrip: Boolean = false
     ): ProjectedEndTime? {
         if (dailyTargetMinutes <= 0) return null
@@ -54,13 +57,7 @@ class CalculateProjectedEndTimeUseCase @Inject constructor(
             if (dur > 0) completedGrossMinutes += dur
         }
 
-        var takenBreakMinutes = 0L
-        for (i in 0 until runningBlockIndex) {
-            val end = sorted[i].endTime ?: continue
-            val nextStart = sorted[i + 1].startTime
-            val gap = Duration.between(end, nextStart).toMinutes()
-            if (gap > 0) takenBreakMinutes += gap
-        }
+        val takenBreakMinutes = BreakPolicy.calculateGapMinutes(sorted, untilIndex = runningBlockIndex)
 
         val additionalBreakToDeduct = maxOf(0L, requiredBreakMinutes - takenBreakMinutes)
         val totalGrossNeeded = dailyTargetMinutes + additionalBreakToDeduct

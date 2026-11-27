@@ -10,6 +10,7 @@ import android.net.Uri
 import com.flex.domain.model.DayType
 import com.flex.domain.model.ExportData
 import com.flex.domain.model.WorkLocation
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -17,7 +18,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ExportService @Inject constructor() {
+class ExportService @Inject constructor(
+    private val clock: Clock
+) {
+    constructor() : this(Clock.systemDefaultZone())
 
     private val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -44,8 +48,7 @@ class ExportService @Inject constructor() {
             val targetStr = if (row.targetMinutes > 0) formatDuration(row.targetMinutes.toLong()) else "-"
             val diff = row.netMinutes - row.targetMinutes
             val diffStr = if (row.targetMinutes > 0 || row.netMinutes > 0) {
-                val sign = if (diff >= 0) "+" else ""
-                "$sign${formatDuration(kotlin.math.abs(diff))}"
+                formatSignedDuration(diff)
             } else "-"
             val noteStr = row.note?.replace(";", ",") ?: ""
 
@@ -66,12 +69,13 @@ class ExportService @Inject constructor() {
 
         // Summary row
         val totalDiff = data.totalNetMinutes - data.totalTargetMinutes
-        val totalDiffSign = if (totalDiff >= 0) "+" else ""
-        val totalDiffStr = "$totalDiffSign${formatDuration(kotlin.math.abs(totalDiff))}"
+        val totalDiffStr = formatSignedDuration(totalDiff)
         sb.append(";;;;;;;Gesamt;;${formatDuration(data.totalNetMinutes)};${formatDuration(data.totalTargetMinutes)};$totalDiffStr;\n")
 
-        contentResolver.openOutputStream(uri)?.use { outputStream ->
-            outputStream.write(sb.toString().toByteArray(Charsets.UTF_8))
+        val outputStream = contentResolver.openOutputStream(uri)
+            ?: throw java.io.IOException("Could not open output stream for $uri")
+        outputStream.use {
+            it.write(sb.toString().toByteArray(Charsets.UTF_8))
         }
     }
 
@@ -103,119 +107,123 @@ class ExportService @Inject constructor() {
         val linePaint = strokePaint(Color.rgb(180, 180, 180), 0.5f)
 
         val pdfDocument = PdfDocument()
-        var pageNumber = 1
-        var pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-        var page = pdfDocument.startPage(pageInfo)
-        var canvas = page.canvas
+        try {
+            var pageNumber = 1
+            var pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+            var page = pdfDocument.startPage(pageInfo)
+            var canvas = page.canvas
 
-        var y = margin
+            var y = margin
 
-        fun drawHeader(isFirstPage: Boolean) {
-            if (isFirstPage) {
-                // Title
-                canvas.drawText(
-                    "Monatsbericht ${data.yearMonth.format(monthFormatter)}",
-                    margin, y + 12f, titlePaint
-                )
-                y += 20f
+            fun drawHeader(isFirstPage: Boolean) {
+                if (isFirstPage) {
+                    // Title
+                    canvas.drawText(
+                        "Monatsbericht ${data.yearMonth.format(monthFormatter)}",
+                        margin, y + 12f, titlePaint
+                    )
+                    y += 20f
+                }
+                // Column headers
+                drawRow(canvas, columns, margin, y, headerRowHeight, headerFill, linePaint) {
+                    columns.forEachIndexed { i, (label, _) ->
+                        val x = columnX(columns, i, margin)
+                        canvas.drawText(label, x + 2f, y + 10f, colHeaderPaint)
+                    }
+                }
+                y += headerRowHeight
             }
-            // Column headers
-            drawRow(canvas, columns, margin, y, headerRowHeight, headerFill, linePaint) {
-                columns.forEachIndexed { i, (label, _) ->
-                    val x = columnX(columns, i, margin)
-                    canvas.drawText(label, x + 2f, y + 10f, colHeaderPaint)
+
+            fun ensureSpace(neededHeight: Float) {
+                if (y + neededHeight > pageHeight - margin - 20f) {
+                    pdfDocument.finishPage(page)
+                    pageNumber++
+                    pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                    page = pdfDocument.startPage(pageInfo)
+                    canvas = page.canvas
+                    y = margin
+                    drawHeader(isFirstPage = false)
                 }
             }
-            y += headerRowHeight
-        }
 
-        fun ensureSpace(neededHeight: Float) {
-            if (y + neededHeight > pageHeight - margin - 20f) {
-                pdfDocument.finishPage(page)
-                pageNumber++
-                pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-                page = pdfDocument.startPage(pageInfo)
-                canvas = page.canvas
-                y = margin
-                drawHeader(isFirstPage = false)
-            }
-        }
+            drawHeader(isFirstPage = true)
 
-        drawHeader(isFirstPage = true)
+            var rowIndex = 0
+            for (row in data.rows) {
+                if (row.hasMultipleLocations && row.blocks.isNotEmpty()) {
+                    // Einzelne Block-Zeilen
+                    for (block in row.blocks) {
+                        ensureSpace(rowHeight)
+                        val fill = if (rowIndex % 2 == 0) null else grayFill
+                        rowIndex++
+                        drawRow(canvas, columns, margin, y, rowHeight, fill, linePaint) {
+                            val values = blockRowValues(row, block)
+                            values.forEachIndexed { i, value ->
+                                val x = columnX(columns, i, margin)
+                                canvas.drawText(value, x + 2f, y + 9f, subCellPaint)
+                            }
+                        }
+                        y += rowHeight
+                    }
 
-        var rowIndex = 0
-        for (row in data.rows) {
-            if (row.hasMultipleLocations && row.blocks.isNotEmpty()) {
-                // Einzelne Block-Zeilen
-                for (block in row.blocks) {
+                    // Tagessummen-Zeile
+                    ensureSpace(rowHeight)
+                    rowIndex++
+                    drawRow(canvas, columns, margin, y, rowHeight, daySummaryFill, linePaint) {
+                        val values = daySummaryRowValues(row)
+                        values.forEachIndexed { i, value ->
+                            val x = columnX(columns, i, margin)
+                            val textPaint = if (i == 2 || i == 8 || i == 10) summaryPaint else cellPaint
+                            canvas.drawText(value, x + 2f, y + 9f, textPaint)
+                        }
+                    }
+                    y += rowHeight
+                } else {
                     ensureSpace(rowHeight)
                     val fill = if (rowIndex % 2 == 0) null else grayFill
                     rowIndex++
                     drawRow(canvas, columns, margin, y, rowHeight, fill, linePaint) {
-                        val values = blockRowValues(row, block)
+                        val values = rowValues(row)
                         values.forEachIndexed { i, value ->
                             val x = columnX(columns, i, margin)
-                            canvas.drawText(value, x + 2f, y + 9f, subCellPaint)
+                            canvas.drawText(value, x + 2f, y + 9f, cellPaint)
                         }
                     }
                     y += rowHeight
                 }
-
-                // Tagessummen-Zeile
-                ensureSpace(rowHeight)
-                rowIndex++
-                drawRow(canvas, columns, margin, y, rowHeight, daySummaryFill, linePaint) {
-                    val values = daySummaryRowValues(row)
-                    values.forEachIndexed { i, value ->
-                        val x = columnX(columns, i, margin)
-                        val textPaint = if (i == 2 || i == 8 || i == 10) summaryPaint else cellPaint
-                        canvas.drawText(value, x + 2f, y + 9f, textPaint)
-                    }
-                }
-                y += rowHeight
-            } else {
-                ensureSpace(rowHeight)
-                val fill = if (rowIndex % 2 == 0) null else grayFill
-                rowIndex++
-                drawRow(canvas, columns, margin, y, rowHeight, fill, linePaint) {
-                    val values = rowValues(row)
-                    values.forEachIndexed { i, value ->
-                        val x = columnX(columns, i, margin)
-                        canvas.drawText(value, x + 2f, y + 9f, cellPaint)
-                    }
-                }
-                y += rowHeight
             }
+
+            // Summary row
+            ensureSpace(rowHeight + 25f)
+            y += 3f
+            val totalDiff = data.totalNetMinutes - data.totalTargetMinutes
+            val totalDiffStr = formatSignedDuration(totalDiff)
+
+            drawRow(canvas, columns, margin, y, rowHeight, headerFill, linePaint) {
+                canvas.drawText("Gesamt", margin + 2f, y + 9f, summaryPaint)
+                val netIdx = 8
+                val targetIdx = 9
+                val diffIdx = 10
+                canvas.drawText(formatDuration(data.totalNetMinutes), columnX(columns, netIdx, margin) + 2f, y + 9f, summaryPaint)
+                canvas.drawText(formatDuration(data.totalTargetMinutes), columnX(columns, targetIdx, margin) + 2f, y + 9f, summaryPaint)
+                canvas.drawText(totalDiffStr, columnX(columns, diffIdx, margin) + 2f, y + 9f, summaryPaint)
+            }
+            y += rowHeight
+
+            // Footer
+            val today = LocalDate.now(clock).format(dateFormatter)
+            canvas.drawText(
+                "Erstellt am $today mit FleX",
+                margin, (pageHeight - 12).toFloat(), footerPaint
+            )
+
+            pdfDocument.finishPage(page)
+            val outputStream = contentResolver.openOutputStream(uri)
+                ?: throw java.io.IOException("Could not open output stream for $uri")
+            outputStream.use { pdfDocument.writeTo(it) }
+        } finally {
+            pdfDocument.close()
         }
-
-        // Summary row
-        ensureSpace(rowHeight + 25f)
-        y += 3f
-        val totalDiff = data.totalNetMinutes - data.totalTargetMinutes
-        val totalDiffSign = if (totalDiff >= 0) "+" else ""
-        val totalDiffStr = "$totalDiffSign${formatDuration(kotlin.math.abs(totalDiff))}"
-
-        drawRow(canvas, columns, margin, y, rowHeight, headerFill, linePaint) {
-            canvas.drawText("Gesamt", margin + 2f, y + 9f, summaryPaint)
-            val netIdx = 8
-            val targetIdx = 9
-            val diffIdx = 10
-            canvas.drawText(formatDuration(data.totalNetMinutes), columnX(columns, netIdx, margin) + 2f, y + 9f, summaryPaint)
-            canvas.drawText(formatDuration(data.totalTargetMinutes), columnX(columns, targetIdx, margin) + 2f, y + 9f, summaryPaint)
-            canvas.drawText(totalDiffStr, columnX(columns, diffIdx, margin) + 2f, y + 9f, summaryPaint)
-        }
-        y += rowHeight
-
-        // Footer
-        val today = LocalDate.now().format(dateFormatter)
-        canvas.drawText(
-            "Erstellt am $today mit FleX",
-            margin, (pageHeight - 12).toFloat(), footerPaint
-        )
-
-        pdfDocument.finishPage(page)
-        contentResolver.openOutputStream(uri)?.use { pdfDocument.writeTo(it) }
-        pdfDocument.close()
     }
 
     private fun buildColumns(contentWidth: Float): List<Pair<String, Float>> {
@@ -271,8 +279,7 @@ class ExportService @Inject constructor() {
         val targetStr = if (row.targetMinutes > 0) formatDuration(row.targetMinutes.toLong()) else "-"
         val diff = row.netMinutes - row.targetMinutes
         val diffStr = if (row.targetMinutes > 0 || row.netMinutes > 0) {
-            val sign = if (diff >= 0) "+" else ""
-            "$sign${formatDuration(kotlin.math.abs(diff))}"
+            formatSignedDuration(diff)
         } else "-"
         val noteStr = row.note ?: ""
         return listOf(
@@ -304,8 +311,7 @@ class ExportService @Inject constructor() {
         val targetStr = if (row.targetMinutes > 0) formatDuration(row.targetMinutes.toLong()) else "-"
         val diff = row.netMinutes - row.targetMinutes
         val diffStr = if (row.targetMinutes > 0 || row.netMinutes > 0) {
-            val sign = if (diff >= 0) "+" else ""
-            "$sign${formatDuration(kotlin.math.abs(diff))}"
+            formatSignedDuration(diff)
         } else "-"
         val noteStr = row.note ?: ""
         return listOf(
@@ -332,6 +338,11 @@ class ExportService @Inject constructor() {
     private fun locationLabel(location: WorkLocation): String = when (location) {
         WorkLocation.OFFICE -> "Büro"
         WorkLocation.HOME_OFFICE -> "HO"
+    }
+
+    private fun formatSignedDuration(diff: Long): String {
+        val sign = if (diff >= 0) "+" else "-"
+        return "$sign${formatDuration(kotlin.math.abs(diff))}"
     }
 
     private fun formatDuration(minutes: Long): String {

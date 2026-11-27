@@ -28,12 +28,12 @@ import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
-import com.flex.notification.BreakWarningScheduler
+import com.flex.automation.WorkSessionCoordinator
 import androidx.compose.ui.graphics.Color
 import com.flex.domain.usecase.BuildPrognosisDaysUseCase
 import com.flex.ui.home.HomeViewModel
 import com.flex.ui.month.MonthViewModel
-import com.flex.ui.month.getMonthDayCellColor
+import com.flex.ui.components.getDayCellBackgroundColor
 import com.flex.ui.year.YearOverviewViewModel
 import com.flex.widget.FlexWidgetDataProvider
 import com.flex.support.TestDates
@@ -277,7 +277,7 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
         val calculateQuota = CalculateQuotaUseCase(calculateDayWorkTime, clock = fixedClock())
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -312,7 +312,6 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
         every { settingsRepo.getQuotaRuleForMonth(any(), any()) } returns null
 
         val viewModel = HomeViewModel(
-            context = context,
             workDayRepository = workDayRepo,
             settingsRepository = settingsRepo,
             getMonthWorkDays = getMonthWorkDays,
@@ -322,9 +321,9 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
             calculateQuota = calculateQuota,
             dataChangeEventBus = dataChangeEventBus,
             checkBreakViolation = checkBreakViolation,
-            breakWarningScheduler = breakWarningScheduler,
+            workSessionCoordinator = workSessionCoordinator,
             whatsNewPreferences = whatsNewPreferences,
-            backupPreferences = backupPreferences,
+            permissionStatusChecker = com.flex.ui.home.PermissionStatusChecker(context, backupPreferences),
             autoBookPlannedDaysUseCase = autoBookPlannedDays,
             checkTimeBlockOverlap = CheckTimeBlockOverlapUseCase(),
             clock = fixedClock()
@@ -431,7 +430,7 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
         val calculateQuota = CalculateQuotaUseCase(calculateDayWorkTime, clock = fixedClock())
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -458,7 +457,6 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
         every { settingsRepo.getQuotaRuleForMonth(any(), any()) } returns null
 
         val viewModel = HomeViewModel(
-            context = context,
             workDayRepository = workDayRepo,
             settingsRepository = settingsRepo,
             getMonthWorkDays = getMonthWorkDays,
@@ -468,9 +466,9 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
             calculateQuota = calculateQuota,
             dataChangeEventBus = dataChangeEventBus,
             checkBreakViolation = checkBreakViolation,
-            breakWarningScheduler = breakWarningScheduler,
+            workSessionCoordinator = workSessionCoordinator,
             whatsNewPreferences = whatsNewPreferences,
-            backupPreferences = backupPreferences,
+            permissionStatusChecker = com.flex.ui.home.PermissionStatusChecker(context, backupPreferences),
             autoBookPlannedDaysUseCase = autoBookPlannedDays,
             checkTimeBlockOverlap = CheckTimeBlockOverlapUseCase(),
             clock = fixedClock()
@@ -601,13 +599,13 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
 
             Then("erhält der freie Freitag eine abgedunkelte/hinterlegte Zellenfarbe") {
                 isFriOffDay.shouldBeTrue()
-                val friColor = getMonthDayCellColor(friDate, emptyWorkDay, isOffDay = isFriOffDay)
+                val friColor = getDayCellBackgroundColor(friDate, emptyWorkDay, isWeekend = isFriOffDay)
                 friColor shouldBe Color.LightGray.copy(alpha = 0.2f)
             }
 
             Then("bleibt der reguläre Donnerstag transparent") {
                 isThuOffDay.shouldBeFalse()
-                val thuColor = getMonthDayCellColor(thuDate, emptyWorkDay, isOffDay = isThuOffDay)
+                val thuColor = getDayCellBackgroundColor(thuDate, emptyWorkDay, isWeekend = isThuOffDay)
                 thuColor shouldBe Color.Transparent
             }
         }

@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
+import com.flex.ui.format.TimeFormatters
 
 @Composable
 fun YearChangeDialog(
@@ -46,7 +46,7 @@ fun YearChangeDialog(
                 // Summary
                 InfoRow("Urlaubstage genutzt", "${state.usedVacationDays} Tage")
                 InfoRow("Verbleibender Urlaub", "${state.remainingVacationDays} Tage")
-                InfoRow("Flextime-Saldo", formatMinutes(state.flextimeMinutes))
+                InfoRow("Flextime-Saldo", TimeFormatters.formatFlextimeBalance(state.flextimeMinutes))
 
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider()
@@ -83,7 +83,7 @@ fun YearChangeDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    "Flextime-Saldo (${formatMinutes(state.flextimeMinutes)}) wird automatisch als Startsaldo übernommen.",
+                    "Flextime-Saldo (${TimeFormatters.formatFlextimeBalance(state.flextimeMinutes)}) wird automatisch als Startsaldo übernommen.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -116,12 +116,4 @@ private fun InfoRow(label: String, value: String) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-private fun formatMinutes(minutes: Long): String {
-    val sign = if (minutes < 0) "-" else "+"
-    val abs = abs(minutes)
-    val h = abs / 60
-    val m = abs % 60
-    return if (m == 0L) "${sign}${h}h" else "${sign}${h}h ${m}min"
 }

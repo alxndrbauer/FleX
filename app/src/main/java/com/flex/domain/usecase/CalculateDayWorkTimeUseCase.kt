@@ -1,6 +1,10 @@
 package com.flex.domain.usecase
 
+import com.flex.domain.model.BreakPolicy
+import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
+import com.flex.domain.model.WorkDay
+import com.flex.domain.model.WorkLocation
 import java.time.Duration
 import java.time.LocalTime
 import javax.inject.Inject
@@ -12,14 +16,23 @@ data class DayWorkTimeResult(
     val exceedsMaxHours: Boolean
 )
 
+data class LocationMinutesSplit(
+    val officeNetMinutes: Long,
+    val homeOfficeNetMinutes: Long,
+    val officeGrossMinutes: Long,
+    val homeOfficeGrossMinutes: Long,
+    val totalNetMinutes: Long,
+    val totalGrossMinutes: Long
+)
+
 class CalculateDayWorkTimeUseCase @Inject constructor() {
 
     companion object {
         const val MAX_WORK_MINUTES = 600L // 10 hours
-        const val BREAK_THRESHOLD_6H = 360L // 6 hours in minutes
-        const val BREAK_THRESHOLD_9H = 540L // 9 hours in minutes
-        const val BREAK_30_MIN = 30L
-        const val BREAK_45_MIN = 45L
+        const val BREAK_THRESHOLD_6H = BreakPolicy.THRESHOLD_6H_MINUTES
+        const val BREAK_THRESHOLD_9H = BreakPolicy.THRESHOLD_9H_MINUTES
+        const val BREAK_30_MIN = BreakPolicy.BREAK_30_MINUTES
+        const val BREAK_45_MIN = BreakPolicy.BREAK_45_MINUTES
 
         /** Sortiert Blöcke und wendet 5-Minuten-Rundung an (erster Start ↓, letztes Ende ↑). */
         fun adjustTimeBlocks(timeBlocks: List<TimeBlock>): List<TimeBlock> {
@@ -42,6 +55,56 @@ class CalculateDayWorkTimeUseCase @Inject constructor() {
         fun roundUpTo5Min(time: LocalTime): LocalTime {
             val remainder = time.minute % 5
             return if (remainder == 0) time else time.plusMinutes((5 - remainder).toLong())
+        }
+
+        /**
+         * Splits a [WorkDay]'s gross and net minutes proportionally between office and home office
+         * using a precomputed [dayResult].
+         */
+        fun splitLocationMinutes(
+            day: WorkDay,
+            dayResult: DayWorkTimeResult,
+            now: LocalTime? = null
+        ): LocationMinutesSplit {
+            val totalGross = dayResult.grossMinutes
+            if (totalGross == 0L) {
+                return LocationMinutesSplit(0L, 0L, 0L, 0L, dayResult.netMinutes, 0L)
+            }
+            val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
+            val blocks = if (now != null) {
+                day.timeBlocks.map { block -> if (block.endTime == null) block.copy(endTime = now) else block }
+            } else {
+                day.timeBlocks
+            }
+            val adjustedBlocks = if (isBusinessTrip) {
+                blocks.sortedBy { it.startTime }
+            } else {
+                adjustTimeBlocks(blocks)
+            }
+
+            var dayOfficeGross = 0L
+            var dayHomeOfficeGross = 0L
+            for (block in adjustedBlocks) {
+                val blockEnd = block.endTime ?: continue
+                val blockMinutes = Duration.between(block.startTime, blockEnd).toMinutes()
+                if (blockMinutes <= 0) continue
+                if (block.location == WorkLocation.OFFICE || isBusinessTrip) {
+                    dayOfficeGross += blockMinutes
+                } else {
+                    dayHomeOfficeGross += blockMinutes
+                }
+            }
+
+            val officeNet = dayOfficeGross * dayResult.netMinutes / totalGross
+            val homeOfficeNet = dayHomeOfficeGross * dayResult.netMinutes / totalGross
+            return LocationMinutesSplit(
+                officeNetMinutes = officeNet,
+                homeOfficeNetMinutes = homeOfficeNet,
+                officeGrossMinutes = dayOfficeGross,
+                homeOfficeGrossMinutes = dayHomeOfficeGross,
+                totalNetMinutes = dayResult.netMinutes,
+                totalGrossMinutes = totalGross
+            )
         }
     }
 
@@ -89,13 +152,7 @@ class CalculateDayWorkTimeUseCase @Inject constructor() {
         // Calculate gaps between consecutive blocks.
         // Also counts the gap between the last completed block and a running block,
         // so that a break already taken is not deducted again.
-        var totalGapMinutes = 0L
-        for (i in 0 until adjusted.size - 1) {
-            val currentEnd = adjusted[i].endTime ?: continue // running block has no end
-            val nextStart = adjusted[i + 1].startTime
-            val gap = Duration.between(currentEnd, nextStart).toMinutes()
-            if (gap > 0) totalGapMinutes += gap
-        }
+        val totalGapMinutes = BreakPolicy.calculateGapMinutes(adjusted)
 
         // Determine required legal break (graduated: up to 30 min for >6h, up to 15 min extra for >9h net)
         val stage1Break = if (totalGrossMinutes > BREAK_THRESHOLD_6H)
@@ -130,6 +187,22 @@ class CalculateDayWorkTimeUseCase @Inject constructor() {
             breakMinutes = effectiveBreak,
             exceedsMaxHours = exceedsMax
         )
+    }
+
+    /**
+     * Splits a [WorkDay]'s gross and net minutes proportionally between office and home office.
+     * Business trips count all blocks toward office; when [now] is provided, running blocks are
+     * resolved to [now].
+     */
+    fun splitLocationMinutes(day: WorkDay, now: LocalTime? = null): LocationMinutesSplit {
+        val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
+        val blocks = if (now != null) {
+            day.timeBlocks.map { block -> if (block.endTime == null) block.copy(endTime = now) else block }
+        } else {
+            day.timeBlocks
+        }
+        val result = invoke(blocks, isBusinessTrip = isBusinessTrip)
+        return splitLocationMinutes(day, result, now)
     }
 
 }

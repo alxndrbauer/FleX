@@ -6,6 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import com.flex.domain.model.AutoClockInPlannedDaySnapshot
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkLocation
+import com.flex.domain.repository.AutoClockStateRepository
 import com.google.android.gms.location.Geofence
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +45,7 @@ data class GeofenceLogEntry(
 @Singleton
 class GeofencePreferences @Inject constructor(
     @ApplicationContext context: Context
-) {
+) : AutoClockStateRepository {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("geofence_prefs", Context.MODE_PRIVATE)
 
@@ -176,11 +177,11 @@ class GeofencePreferences @Inject constructor(
         _registration.value = GeofenceRegistrationInfo(success, atEpochMs)
     }
 
-    var lastAutoTimeBlockId: Long
+    override var lastAutoTimeBlockId: Long
         get() = prefs.getLong("last_auto_block_id", -1L)
         set(value) { prefs.edit().putLong("last_auto_block_id", value).apply() }
 
-    var lastAutoClockInPlannedDaySnapshot: AutoClockInPlannedDaySnapshot?
+    override var lastAutoClockInPlannedDaySnapshot: AutoClockInPlannedDaySnapshot?
         get() = prefs.getString(KEY_AUTO_CLOCK_IN_PLANNED_DAY_SNAPSHOT, null)?.let { encoded ->
             decodeSnapshot(encoded) ?: run {
                 prefs.edit().remove(KEY_AUTO_CLOCK_IN_PLANNED_DAY_SNAPSHOT).apply()

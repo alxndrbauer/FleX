@@ -180,9 +180,9 @@ class CsvExportBehaviorSpec : BehaviorSpec({
 
                 // Netto insgesamt: 480 (Tag 14) + 450 (Tag 15) = 930 Min = 15h 30m
                 // Soll September 2026 (22 Werktage à 426 Min = 9372 Min = 156h 12m)
-                // Differenz: 930 - 9372 = -8442 Min -> Absolut 140h 42m
-                // Format nach ExportService: ;;;;;;;Gesamt;;15:30;156:12;140:42;
-                summaryLine shouldBe ";;;;;;;Gesamt;;15:30;156:12;140:42;"
+                // Differenz: 930 - 9372 = -8442 Min -> -140h 42m
+                // Format nach ExportService: ;;;;;;;Gesamt;;15:30;156:12;-140:42;
+                summaryLine shouldBe ";;;;;;;Gesamt;;15:30;156:12;-140:42;"
             }
         }
     }

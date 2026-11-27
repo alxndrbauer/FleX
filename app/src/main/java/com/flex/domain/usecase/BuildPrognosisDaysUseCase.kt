@@ -7,10 +7,8 @@ import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.DEFAULT_WORK_DAYS
-import com.flex.domain.model.getRuleForDate
-import java.time.LocalDate
-import java.time.LocalTime
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,19 +24,13 @@ class BuildPrognosisDaysUseCase @Inject constructor() {
         val existingByDate = existingDays.associateBy { it.date }
         val allDays = mutableListOf<WorkDay>()
 
-        fun getDailyTarget(date: LocalDate): Int {
-            return workTimeRules.getRuleForDate(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-        }
-
         for (day in 1..month.lengthOfMonth()) {
             val date = month.atDay(day)
             val existing = existingByDate[date]
-            val dailyTarget = getDailyTarget(date)
+            val dailyTarget = workTimeRules.effectiveDailyTarget(date, settings)
 
             if (existing != null) {
-                if (existing.timeBlocks.isEmpty() &&
-                    existing.dayType in listOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS)
-                ) {
+                if (existing.timeBlocks.isEmpty() && existing.dayType.isWorkLike) {
                     val start = settings.defaultStartTime
                     val end = start.plusMinutes(dailyTarget.toLong())
                     allDays.add(existing.copy(
@@ -48,9 +40,7 @@ class BuildPrognosisDaysUseCase @Inject constructor() {
                     allDays.add(existing)
                 }
             } else {
-                val activeRule = workTimeRules.getRuleForDate(date)
-                val activeWorkDays = activeRule?.workDays ?: DEFAULT_WORK_DAYS
-                if (date.dayOfWeek in activeWorkDays && !PublicHolidays.isHoliday(date)) {
+                if (date.dayOfWeek in workTimeRules.effectiveWorkDays(date) && !PublicHolidays.isHoliday(date)) {
                     val start = settings.defaultStartTime
                     val end = start.plusMinutes(dailyTarget.toLong())
                     allDays.add(WorkDay(

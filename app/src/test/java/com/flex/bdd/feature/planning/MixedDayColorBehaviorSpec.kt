@@ -4,8 +4,7 @@ import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
-import com.flex.ui.month.getMonthDayCellColor
-import com.flex.ui.planning.getPlanningDayCellColor
+import com.flex.ui.components.getDayCellBackgroundColor
 import com.flex.ui.theme.HomeOfficeColor
 import com.flex.ui.theme.OfficeColor
 import com.flex.ui.theme.SickDayColor
@@ -45,7 +44,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         )
 
         When("die Farbe in der Monatsansicht (MonthView) bestimmt wird") {
-            val monthColor = getMonthDayCellColor(date, mixedDayOfficeDominant)
+            val monthColor = getDayCellBackgroundColor(date, mixedDayOfficeDominant)
 
             Then("ist die Farbe Büro (OfficeColor), da die Büroarbeitszeit überwiegt") {
                 monthColor shouldBe OfficeColor.copy(alpha = 0.3f)
@@ -53,7 +52,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         }
 
         When("die Farbe in der Planungsansicht (PlanView) bestimmt wird") {
-            val planColor = getPlanningDayCellColor(date, mixedDayOfficeDominant, isWeekend = false)
+            val planColor = getDayCellBackgroundColor(date, mixedDayOfficeDominant, isWeekend = false)
 
             Then("sollte die Farbe wie in der Monatsansicht Büro (OfficeColor) sein") {
                 planColor shouldBe OfficeColor.copy(alpha = 0.3f)
@@ -90,7 +89,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         )
 
         When("die Farbe in der Monatsansicht (MonthView) bestimmt wird") {
-            val monthColor = getMonthDayCellColor(date, mixedDayHoDominant)
+            val monthColor = getDayCellBackgroundColor(date, mixedDayHoDominant)
 
             Then("ist die Farbe Home-Office (HomeOfficeColor), da Home-Office überwiegt") {
                 monthColor shouldBe HomeOfficeColor.copy(alpha = 0.3f)
@@ -98,7 +97,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         }
 
         When("die Farbe in der Planungsansicht (PlanView) bestimmt wird") {
-            val planColor = getPlanningDayCellColor(date, mixedDayHoDominant, isWeekend = false)
+            val planColor = getDayCellBackgroundColor(date, mixedDayHoDominant, isWeekend = false)
 
             Then("sollte die Farbe wie in der Monatsansicht Home-Office (HomeOfficeColor) sein") {
                 planColor shouldBe HomeOfficeColor.copy(alpha = 0.3f)
@@ -118,7 +117,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         )
 
         When("die Farbe in der Monatsansicht bestimmt wird") {
-            val monthColor = getMonthDayCellColor(date, sickDay)
+            val monthColor = getDayCellBackgroundColor(date, sickDay)
 
             Then("ist die Farbe Krankenstand (SickDayColor)") {
                 monthColor shouldBe SickDayColor.copy(alpha = 0.3f)
@@ -126,7 +125,7 @@ class MixedDayColorBehaviorSpec : BehaviorSpec({
         }
 
         When("die Farbe in der Planungsansicht bestimmt wird") {
-            val planColor = getPlanningDayCellColor(date, sickDay, isWeekend = false)
+            val planColor = getDayCellBackgroundColor(date, sickDay, isWeekend = false)
 
             Then("sollte die Farbe wie in der Monatsansicht Krankenstand (SickDayColor) sein") {
                 planColor shouldBe SickDayColor.copy(alpha = 0.3f)

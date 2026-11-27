@@ -272,4 +272,25 @@ class PublicHolidaysTest {
         assertThat(holidays2100).hasSize(14)
         assertThat(holidays2100).containsKey(LocalDate.of(2100, 1, 1))
     }
+
+    @Test
+    fun testConcurrentCacheUpdatesAndReadsAreThreadSafe() {
+        PublicHolidays.clearCache()
+        try {
+            val threads = (1..8).map { idx ->
+                Thread {
+                    repeat(50) { i ->
+                        val year = 2020 + ((idx + i) % 10)
+                        PublicHolidays.updateCache(year, mapOf(LocalDate.of(year, 1, 1) to "Neujahr $idx"))
+                        PublicHolidays.getHolidaysForYear(year)
+                    }
+                }
+            }
+            threads.forEach { it.start() }
+            threads.forEach { it.join() }
+            assertThat(PublicHolidays.getHolidaysForYear(2025)).isNotEmpty()
+        } finally {
+            PublicHolidays.clearCache()
+        }
+    }
 }

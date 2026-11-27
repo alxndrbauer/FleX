@@ -214,7 +214,7 @@ class ExportBehaviorSpecificationTest {
 
             // Then: Genau 1 Zeile mit Typ "Arbeit" und Ort "HO"
             assertThat(day3Lines).hasSize(1)
-            assertThat(day3Lines.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;1:26;")
+            assertThat(day3Lines.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")
         }
     }
 

@@ -9,6 +9,7 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
+import com.flex.domain.usecase.PrepareYearClosingUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -42,7 +44,8 @@ class YearChangeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val getSettings: GetSettingsUseCase,
     private val calculateFlextime: CalculateFlextimeUseCase,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val prepareYearClosing: PrepareYearClosingUseCase = PrepareYearClosingUseCase(calculateFlextime, clock)
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -68,24 +71,18 @@ class YearChangeViewModel @Inject constructor(
                         _dismissed,
                         _dateCheckTrigger
                     ) { workDays, workTimeRules, manuallyOpened, dismissed, _ ->
-                        val actualDays = workDays.filter { !it.isPlanned }
-                        val usedVacation = actualDays.count { it.dayType == DayType.VACATION }
-                        val remaining = maxOf(
-                            0,
-                            settings.annualVacationDays + settings.carryOverVacationDays - usedVacation
-                        )
-                        val balance = calculateFlextime(actualDays, settings, null, workTimeRules)
+                        val preview = prepareYearClosing.preview(workDays, settings, workTimeRules)
                         val shouldShowAuto = LocalDate.now(clock).year > settings.settingsYear
                         val showDialog = (shouldShowAuto || manuallyOpened) && !dismissed
 
                         YearChangeState(
-                            targetYear = settings.settingsYear + 1,
-                            sourceYear = settings.settingsYear,
-                            usedVacationDays = usedVacation,
-                            remainingVacationDays = remaining,
-                            currentAnnualVacationDays = settings.annualVacationDays,
-                            flextimeMinutes = balance.totalMinutes,
-                            overtimeMinutes = balance.overtimeMinutes,
+                            targetYear = preview.targetYear,
+                            sourceYear = preview.sourceYear,
+                            usedVacationDays = preview.usedVacationDays,
+                            remainingVacationDays = preview.remainingVacationDays,
+                            currentAnnualVacationDays = preview.currentAnnualVacationDays,
+                            flextimeMinutes = preview.flextimeMinutes,
+                            overtimeMinutes = preview.overtimeMinutes,
                             showDialog = showDialog
                         )
                     }
@@ -95,7 +92,7 @@ class YearChangeViewModel @Inject constructor(
     }
 
     fun refreshDateCheck() {
-        _dateCheckTrigger.value++
+        _dateCheckTrigger.update { it + 1 }
     }
 
     fun openDialog() {
@@ -120,40 +117,14 @@ class YearChangeViewModel @Inject constructor(
 
             val workDays = workDayRepository.getWorkDaysForYear(settings.settingsYear).first()
             val workTimeRules = settingsRepository.getWorkTimeRules().firstOrNull() ?: emptyList()
-            val actualDays = workDays.filter { !it.isPlanned }
-            val usedVacation = actualDays.count { it.dayType == DayType.VACATION }
-            val calculatedRemaining = maxOf(
-                0,
-                settings.annualVacationDays + settings.carryOverVacationDays - usedVacation
+            val prepared = prepareYearClosing.prepare(
+                workDays = workDays,
+                settings = settings,
+                workTimeRules = workTimeRules,
+                carryOverDays = carryOverDays,
+                annualDays = annualDays
             )
-            val balance = calculateFlextime(actualDays, settings, null, workTimeRules)
-            val endFlex = balance.totalMinutes.toInt()
-            val endOvertime = balance.overtimeMinutes.toInt()
-
-            val closing = YearClosing(
-                year = settings.settingsYear,
-                annualVacationDays = settings.annualVacationDays,
-                carryOverVacationDays = settings.carryOverVacationDays,
-                specialVacationDays = settings.specialVacationDays,
-                specialVacationPaidOut = settings.specialVacationPaidOut,
-                startFlextimeMinutes = settings.initialFlextimeMinutes,
-                startOvertimeMinutes = settings.initialOvertimeMinutes,
-                endFlextimeMinutes = endFlex,
-                endOvertimeMinutes = endOvertime,
-                usedVacationDays = usedVacation,
-                carryOverToNextYearManual = carryOverDays != calculatedRemaining,
-                closedAt = clock.millis()
-            )
-            val newSettings = settings.copy(
-                settingsYear = settings.settingsYear + 1,
-                carryOverVacationDays = carryOverDays,
-                annualVacationDays = annualDays,
-                specialVacationDays = 0,
-                specialVacationPaidOut = false,
-                initialFlextimeMinutes = endFlex,
-                initialOvertimeMinutes = endOvertime
-            )
-            settingsRepository.applyYearClosing(closing, newSettings)
+            settingsRepository.applyYearClosing(prepared.closing, prepared.newSettings)
             _manuallyOpened.value = false
             _dismissed.value = false
         }

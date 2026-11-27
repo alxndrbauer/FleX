@@ -19,7 +19,6 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.usecase.AutoBookPlannedDaysUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import com.flex.testing.bddScenario
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -38,7 +37,6 @@ class MonthExportE2EBddTest {
     private lateinit var workDayRepository: WorkDayRepositoryImpl
     private lateinit var settingsRepository: SettingsRepositoryImpl
     private lateinit var calculateDayWorkTimeUseCase: CalculateDayWorkTimeUseCase
-    private lateinit var saveWorkDayUseCase: SaveWorkDayUseCase
     private lateinit var autoBookPlannedDaysUseCase: AutoBookPlannedDaysUseCase
     private lateinit var prepareExportDataUseCase: PrepareExportDataUseCase
 
@@ -51,7 +49,6 @@ class MonthExportE2EBddTest {
         workDayRepository = WorkDayRepositoryImpl(database.workDayDao(), database.timeBlockDao(), calendarSyncService, settingsRepository)
 
         calculateDayWorkTimeUseCase = CalculateDayWorkTimeUseCase()
-        saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
         autoBookPlannedDaysUseCase = AutoBookPlannedDaysUseCase(workDayRepository, DataChangeEventBus())
         prepareExportDataUseCase = PrepareExportDataUseCase(
             workDayRepository = workDayRepository,
@@ -92,7 +89,7 @@ class MonthExportE2EBddTest {
                         TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30), location = WorkLocation.OFFICE)
                     )
                 )
-                val id1 = saveWorkDayUseCase(day1)
+                val id1 = workDayRepository.saveWorkDay(day1)
                 day1.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id1)) }
 
                 // Tag 2: Reiner Home-Office-Tag
@@ -105,7 +102,7 @@ class MonthExportE2EBddTest {
                         TimeBlock(startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)
                     )
                 )
-                val id2 = saveWorkDayUseCase(day2)
+                val id2 = workDayRepository.saveWorkDay(day2)
                 day2.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id2)) }
 
                 // Tag 3: Mischtag (Vormittag Büro, Nachmittag HO)
@@ -120,7 +117,7 @@ class MonthExportE2EBddTest {
                     isPlanned = false,
                     timeBlocks = day3Blocks
                 )
-                val id3 = saveWorkDayUseCase(day3)
+                val id3 = workDayRepository.saveWorkDay(day3)
                 day3Blocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id3)) }
 
                 // Tag 4: Geplanter Bürotag
@@ -133,7 +130,7 @@ class MonthExportE2EBddTest {
                         TimeBlock(startTime = LocalTime.of(0, 0), endTime = LocalTime.of(7, 6), isDuration = true, location = WorkLocation.OFFICE)
                     )
                 )
-                val id4 = saveWorkDayUseCase(day4)
+                val id4 = workDayRepository.saveWorkDay(day4)
                 day4.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id4)) }
             }
 

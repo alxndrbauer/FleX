@@ -11,7 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkLocation
 import com.flex.testing.bddScenario
-import com.flex.ui.home.TimelineBlockItem
+import com.flex.ui.home.components.TimelineBlockItem
 import com.flex.ui.theme.FlexTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule

@@ -703,6 +703,59 @@ class CalculateDayWorkTimeUseCaseTest {
         assertThat(normalResult.grossMinutes).isEqualTo(310)
     }
 
+    @Test
+    fun `splitLocationMinutes distributes net minutes proportionally across office and home office`() {
+        val day = com.flex.domain.model.WorkDay(
+            date = com.flex.support.TestDates.MONDAY,
+            dayType = com.flex.domain.model.DayType.WORK,
+            timeBlocks = listOf(
+                TimeBlock(
+                    workDayId = 1,
+                    startTime = LocalTime.of(8, 0),
+                    endTime = LocalTime.of(12, 0),
+                    location = com.flex.domain.model.WorkLocation.OFFICE
+                ),
+                TimeBlock(
+                    workDayId = 1,
+                    startTime = LocalTime.of(12, 30),
+                    endTime = LocalTime.of(16, 30),
+                    location = com.flex.domain.model.WorkLocation.HOME_OFFICE
+                )
+            )
+        )
+
+        val split = useCase.splitLocationMinutes(day)
+
+        assertThat(split.totalGrossMinutes).isEqualTo(480L)
+        assertThat(split.totalNetMinutes).isEqualTo(480L)
+        assertThat(split.officeGrossMinutes).isEqualTo(240L)
+        assertThat(split.homeOfficeGrossMinutes).isEqualTo(240L)
+        assertThat(split.officeNetMinutes).isEqualTo(240L)
+        assertThat(split.homeOfficeNetMinutes).isEqualTo(240L)
+    }
+
+    @Test
+    fun `splitLocationMinutes counts business trip blocks as office and resolves running block when now given`() {
+        val day = com.flex.domain.model.WorkDay(
+            date = com.flex.support.TestDates.TUESDAY,
+            dayType = com.flex.domain.model.DayType.BUSINESS_TRIP,
+            timeBlocks = listOf(
+                TimeBlock(
+                    workDayId = 2,
+                    startTime = LocalTime.of(8, 0),
+                    endTime = null,
+                    location = com.flex.domain.model.WorkLocation.HOME_OFFICE
+                )
+            )
+        )
+
+        val split = useCase.splitLocationMinutes(day, now = LocalTime.of(12, 0))
+
+        assertThat(split.officeGrossMinutes).isEqualTo(240L)
+        assertThat(split.homeOfficeGrossMinutes).isEqualTo(0L)
+        assertThat(split.officeNetMinutes).isEqualTo(240L)
+    }
+
     // Helper function to invoke use case with single block
     private operator fun CalculateDayWorkTimeUseCase.invoke(
         timeBlock: TimeBlock,

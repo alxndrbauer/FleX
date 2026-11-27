@@ -12,12 +12,14 @@ import androidx.core.app.NotificationManagerCompat
 import com.flex.R
 import com.flex.ui.month.ExportFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class ExportNotificationHelper @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) {
     companion object {
         const val CHANNEL_ID = "export_channel"
@@ -46,7 +48,7 @@ class ExportNotificationHelper @Inject constructor(
             ExportFormat.PDF -> "Export.pdf"
         }
 
-        val notifId = BASE_NOTIF_ID + (System.currentTimeMillis() % 1000).toInt()
+        val notifId = BASE_NOTIF_ID + (clock.millis() % 1000).toInt()
 
         val viewIntent = Intent(context, NotificationActionActivity::class.java).apply {
             action = NotificationActionActivity.ACTION_VIEW_EXPORT

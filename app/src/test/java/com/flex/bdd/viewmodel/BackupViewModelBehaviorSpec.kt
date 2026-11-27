@@ -9,7 +9,10 @@ import androidx.work.WorkManager
 import com.flex.data.backup.BackupPreferences
 import com.flex.data.backup.BackupRepository
 import com.flex.data.backup.BackupWorker
+import com.flex.support.TestDates
+import com.flex.support.fixedClock
 import com.flex.ui.backup.BackupViewModel
+import java.time.LocalTime
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -88,7 +91,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.maxLocalBackups } returns 5
         every { backupPreferences.lastBackupTimestamp } returns 1774000000000L
 
-        val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+        val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
 
         When("der initiale State geladen wird") {
             val state = viewModel.uiState.value
@@ -131,7 +134,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.autoBackupDirectoryUri } returns null
             every { backupPreferences.isAutoBackupEnabled } returns false
 
-            val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+            val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
             viewModel.toggleAutoBackup(true)
 
             Then("wird eine Hinweismeldung gesetzt und Auto-Backup nicht aktiviert") {
@@ -145,7 +148,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.autoBackupDirectoryUri } returns "content://valid/path"
             every { backupPreferences.isAutoBackupEnabled } returns false
 
-            val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+            val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
             viewModel.toggleAutoBackup(true)
 
             Then("wird Auto-Backup in Preferences und State auf true gesetzt") {
@@ -168,7 +171,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.autoBackupDirectoryUri } returns "content://valid/path"
             every { backupPreferences.isAutoBackupEnabled } returns true
 
-            val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+            val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
             viewModel.toggleAutoBackup(false)
 
             Then("wird Auto-Backup in Preferences und State auf false gesetzt") {
@@ -189,7 +192,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.autoBackupDirectoryUri } returns "content://valid/path"
         every { backupPreferences.isAutoBackupEnabled } returns true
 
-        val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+        val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
 
         When("setBackupTime mit neuer Stunde und Minute aufgerufen wird") {
             viewModel.setBackupTime(hour = 4, minute = 15)
@@ -246,7 +249,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
         every { backupPreferences.maxLocalBackups } returns 5
 
-        val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+        val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
 
         When("runAutoBackupNow() ausgeführt wird") {
             Then("wird das Backup erstellt und vollständig gespeichert") {
@@ -272,7 +275,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
         val mockDocDir = mockk<DocumentFile>(relaxed = true)
         every { DocumentFile.fromTreeUri(context, any()) } returns mockDocDir
         every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
-        val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+        val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
 
         When("das Repository beim Erstellen des Backups einen Fehler wirft") {
             Then("wird die Fehlermeldung im UI-State angezeigt") {
@@ -290,7 +293,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
     Given("die Konfiguration der maximalen lokalen Backups") {
         val (context, backupRepository, backupPreferences) = setupMocks()
 
-        val viewModel = BackupViewModel(context, backupRepository, backupPreferences)
+        val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)
 
         When("setMaxLocalBackups auf 10 gesetzt wird") {
             viewModel.setMaxLocalBackups(10)

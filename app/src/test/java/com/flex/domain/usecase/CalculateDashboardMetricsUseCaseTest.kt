@@ -412,8 +412,8 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
     @Test
     fun `calculateCurrentWeekStatus handles mid-week month transition with different workDays`() {
         // Given: KW 14 in 2026 (Mon 2026-03-30 .. Sun 2026-04-05)
-        // March: 5-day week (Mon..Fri), 240m (4h 0m) -> Mon 30, Tue 31 = 2 days * 240m = 480m
-        // April: 4-day week (Tue..Fri), 300m (5h 0m) -> Wed 01, Thu 02, Fri 03 = 3 days * 300m = 900m
+        // March: 5-day week (Mon..Fri), 240m -> Mon 30, Tue 31 = 2 days * 240m = 480m
+        // April: 4-day week (Tue..Fri), 300m -> Wed 01, Thu 02 = 2 days * 300m = 600m (Fri 03 is Karfreitag)
         val today = LocalDate.of(2026, 4, 2) // Thursday
         val marchRule = WorkTimeRule(
             id = 1,
@@ -438,7 +438,38 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
             workTimeRules = listOf(marchRule, aprilRule)
         )
 
-        // Then: 2 * 240m + 3 * 300m = 480 + 900 = 1380m (23h 0m)
-        assertThat(status.targetMinutes).isEqualTo(1380L)
+        // Then: 2 * 240m + 2 * 300m = 480 + 600 = 1080m (18h 0m, Karfreitag excluded)
+        assertThat(status.targetMinutes).isEqualTo(1080L)
+    }
+
+    @Test
+    fun `calculateCurrentWeekStatus excludes public holidays from weekly target`() {
+        // Easter Monday 2026-04-06 is a public holiday in week 2026-04-06 .. 2026-04-12
+        val today = LocalDate.of(2026, 4, 8) // Wednesday
+
+        val status = useCase.calculateCurrentWeekStatus(
+            today = today,
+            yearDays = emptyList(),
+            settings = Settings(dailyWorkMinutes = 426)
+        )
+
+        // 4 work days (Tue-Fri) * 426m = 1704m (Monday excluded)
+        assertThat(status.targetMinutes).isEqualTo(4L * 426L)
+    }
+
+    @Test
+    fun `calculateUpcomingEvents in December includes next year holidays`() {
+        val today = LocalDate.of(2026, 12, 28)
+
+        val events = useCase.calculateUpcomingEvents(
+            today = today,
+            yearDays = emptyList(),
+            year = 2026
+        )
+
+        val neujahr = events.find { it.date == LocalDate.of(2027, 1, 1) }
+        assertThat(neujahr).isNotNull()
+        assertThat(neujahr?.title).isEqualTo("Neujahr")
+        assertThat(neujahr?.eventType).isEqualTo(UpcomingEventType.PUBLIC_HOLIDAY)
     }
 }

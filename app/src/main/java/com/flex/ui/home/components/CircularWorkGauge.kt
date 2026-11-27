@@ -49,15 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flex.R
 import com.flex.domain.model.GaugeColorScheme
+import com.flex.ui.format.TimeFormatters
 import com.flex.ui.theme.ClassicGreenGauge
 import com.flex.ui.theme.LocalGaugeColorScheme
-
-/** Stroke width of the work ring. */
-private val strokeWidthDp = 24.dp
-/** Width of the overtime band as a share of the ring width; it is centred on the ring, inset evenly from both edges. */
-private val overtimeBandRatio = 0.6f
-/** Outline on both edges of the light ring over the overtime part, wrapping around its rounded tip. */
-private val overtimeOutlineWidth = 3.dp
 
 /**
  * Modern circular progress gauge inspired by Google Health / Fitbit styling.
@@ -88,9 +82,9 @@ fun CircularWorkGauge(
     val overtimeProgress = (animatedTotalProgress - 1f).coerceIn(0f, 1f)
 
     // Subtle breathing pulse when recording
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
-    val pulseAlpha by if (isClockRunning) {
-        infiniteTransition.animateFloat(
+    val pulseAlpha = if (isClockRunning) {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
+        val animatedAlpha by infiniteTransition.animateFloat(
             initialValue = 0.25f,
             targetValue = 0.75f,
             animationSpec = infiniteRepeatable(
@@ -99,13 +93,9 @@ fun CircularWorkGauge(
             ),
             label = "pulse_alpha"
         )
+        animatedAlpha
     } else {
-        rememberInfiniteTransition(label = "idle").animateFloat(
-            initialValue = 0f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(tween(1000)),
-            label = "idle_alpha"
-        )
+        0f
     }
 
     // Colour source: app theme (default) or the fixed classic green
@@ -125,16 +115,19 @@ fun CircularWorkGauge(
             isAntiAlias = true
             color = android.graphics.Color.WHITE
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
         }
     }
+    val taperPath = remember { androidx.compose.ui.graphics.Path() }
+    val tipCapPath = remember { androidx.compose.ui.graphics.Path() }
+    val textArcPath = remember { Path() }
 
     Box(
         modifier = modifier.size(sizeDp.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(sizeDp.dp)) {
-            val strokeWidth = strokeWidthDp.toPx()
+            val strokeWidth = CircularWorkGaugeGeometry.STROKE_DP.dp.toPx()
             // Ring fills the layout box, so its outer edge touches the box edges
             val diameter = size.minDimension - strokeWidth
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
@@ -162,7 +155,7 @@ fun CircularWorkGauge(
             if (isClockRunning && baseProgress > 0f && !dailyGoalReached) {
                 drawArc(
                     color = ringColor.copy(alpha = pulseAlpha * 0.35f),
-                    startAngle = -90f,
+                    startAngle = CircularWorkGaugeGeometry.START_ANGLE,
                     sweepAngle = (baseProgress * 360f).coerceAtLeast(4f),
                     useCenter = false,
                     topLeft = topLeft,
@@ -172,10 +165,10 @@ fun CircularWorkGauge(
             }
 
             // Base progress arc: solid ring colour, starts at 12 o'clock = -90°
-            if (baseProgress > 0.005f) {
+            if (baseProgress > CircularWorkGaugeGeometry.OVERTIME_VISIBILITY_THRESHOLD) {
                 drawArc(
                     color = ringColor,
-                    startAngle = -90f,
+                    startAngle = CircularWorkGaugeGeometry.START_ANGLE,
                     sweepAngle = baseProgress * 360f,
                     useCenter = false,
                     topLeft = topLeft,
@@ -185,130 +178,112 @@ fun CircularWorkGauge(
             }
 
             // Overtime band: solid dark green, centred on the ring, starts at 12 o'clock and runs clockwise
-            if (overtimeProgress > 0.005f || overtimeMinutes > 0) {
-                val sweep = (overtimeProgress * 360f).coerceIn(42f, 360f)
-                // 12 o'clock in Compose angles (-90° = top); a positive sweep runs clockwise
-                val start = -90f
-                val bandWidth = strokeWidth * overtimeBandRatio
-                val bandCenterRadius = diameter / 2f
-                val outlineWidth = overtimeOutlineWidth.toPx()
-
-                // Round caps extend half the band width past each end; shorten the drawn arc so the rounded ends
-                // sit exactly on the nominal start and end angles. Outline and band use the same drawn range.
-                val capSweep = Math.toDegrees((bandWidth / 2f / bandCenterRadius).toDouble()).toFloat()
-                val drawStart = start + capSweep
-                val drawSweep = sweep - 2f * capSweep
+            if (CircularWorkGaugeGeometry.isOvertimeVisible(overtimeProgress, overtimeMinutes)) {
+                val outlineWidth = CircularWorkGaugeGeometry.OUTLINE_DP.dp.toPx()
+                val geometry = CircularWorkGaugeGeometry.computeOvertimeGeometry(
+                    centerX = center.x,
+                    centerY = center.y,
+                    diameter = diameter,
+                    strokeWidth = strokeWidth,
+                    outlineWidth = outlineWidth,
+                    overtimeProgress = overtimeProgress
+                )
+                val bandTopLeft = Offset(
+                    center.x - geometry.bandCenterRadius,
+                    center.y - geometry.bandCenterRadius
+                )
+                val bandSize = Size(geometry.bandCenterRadius * 2f, geometry.bandCenterRadius * 2f)
 
                 // Subtle live pulse on the band while running
                 if (isClockRunning) {
                     drawArc(
                         color = overtimeBandColor.copy(alpha = pulseAlpha * 0.35f),
-                        startAngle = drawStart,
-                        sweepAngle = drawSweep,
+                        startAngle = geometry.drawStart,
+                        sweepAngle = geometry.drawSweep,
                         useCenter = false,
-                        topLeft = Offset(center.x - bandCenterRadius, center.y - bandCenterRadius),
-                        size = Size(bandCenterRadius * 2f, bandCenterRadius * 2f),
-                        style = Stroke(width = bandWidth + 3.dp.toPx(), cap = StrokeCap.Round)
+                        topLeft = bandTopLeft,
+                        size = bandSize,
+                        style = Stroke(width = geometry.bandWidth + 3.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
 
-                // Dark outline: outer edge of the light ring over the overtime part plus its rounded tip (open at 12 o'clock),
-                // and a full circle on the inner edge of the light ring.
-                val ringHalf = strokeWidth / 2f
-                val outerRadius = bandCenterRadius + ringHalf
-                val innerRadius = bandCenterRadius - ringHalf
-                val tipAngle = start + sweep
-                val tipRad = Math.toRadians(tipAngle.toDouble())
-                val tipX = center.x + bandCenterRadius * Math.cos(tipRad).toFloat()
-                val tipY = center.y + bandCenterRadius * Math.sin(tipRad).toFloat()
-                // Tapered outer edge: width grows linearly from 0.1 px at 12 o'clock to the full outline width at the tip.
-                // The band is centred on the outer ring edge, so it spans outerRadius ± width / 2.
-                val taperSteps = 120
-                val startWidthPx = 0.1f
-                val taperPath = androidx.compose.ui.graphics.Path()
-                for (i in 0..taperSteps) {
-                    val t = i / taperSteps.toFloat()
-                    val w = (outlineWidth * t).coerceAtLeast(startWidthPx)
-                    val rad = Math.toRadians((start + sweep * t).toDouble())
-                    val cos = Math.cos(rad).toFloat()
-                    val sin = Math.sin(rad).toFloat()
-                    val outX = center.x + (outerRadius + w / 2f) * cos
-                    val outY = center.y + (outerRadius + w / 2f) * sin
-                    if (i == 0) taperPath.moveTo(outX, outY) else taperPath.lineTo(outX, outY)
-                }
-                for (i in taperSteps downTo 0) {
-                    val t = i / taperSteps.toFloat()
-                    val w = (outlineWidth * t).coerceAtLeast(startWidthPx)
-                    val rad = Math.toRadians((start + sweep * t).toDouble())
-                    val cos = Math.cos(rad).toFloat()
-                    val sin = Math.sin(rad).toFloat()
-                    taperPath.lineTo(center.x + (outerRadius - w / 2f) * cos, center.y + (outerRadius - w / 2f) * sin)
+                // 1. Tapered outer outline: width grows linearly from 0.1 px at 12 o'clock to full outline width at tip
+                taperPath.reset()
+                geometry.taperOutlinePoints.forEachIndexed { index, point ->
+                    if (index == 0) taperPath.moveTo(point.x, point.y) else taperPath.lineTo(point.x, point.y)
                 }
                 taperPath.close()
                 drawPath(path = taperPath, color = overtimeOutlineColor)
 
-                // Rounded tip cap at the clockwise end, full outline width
-                val tipCapPath = androidx.compose.ui.graphics.Path().apply {
-                    arcTo(
-                        Rect(tipX - ringHalf, tipY - ringHalf, tipX + ringHalf, tipY + ringHalf),
-                        tipAngle, 180f, forceMoveTo = true
-                    )
-                }
+                // 2. Rounded tip cap at the clockwise end, full outline width
+                tipCapPath.reset()
+                tipCapPath.arcTo(
+                    Rect(
+                        geometry.tipCapLeft,
+                        geometry.tipCapTop,
+                        geometry.tipCapRight,
+                        geometry.tipCapBottom
+                    ),
+                    geometry.tipAngle,
+                    180f,
+                    forceMoveTo = true
+                )
                 drawPath(
                     path = tipCapPath,
                     color = overtimeOutlineColor,
                     style = Stroke(width = outlineWidth, cap = StrokeCap.Butt)
                 )
+
+                // 3. Full inner circle outline
                 drawCircle(
                     color = overtimeOutlineColor,
-                    radius = innerRadius,
+                    radius = geometry.innerOutlineRadius,
                     center = center,
                     style = Stroke(width = outlineWidth)
                 )
+
+                // 4. Overtime band arc
                 drawArc(
                     color = overtimeBandColor,
-                    startAngle = drawStart,
-                    sweepAngle = drawSweep,
+                    startAngle = geometry.drawStart,
+                    sweepAngle = geometry.drawSweep,
                     useCenter = false,
-                    topLeft = Offset(center.x - bandCenterRadius, center.y - bandCenterRadius),
-                    size = Size(bandCenterRadius * 2f, bandCenterRadius * 2f),
-                    style = Stroke(width = bandWidth, cap = StrokeCap.Round)
+                    topLeft = bandTopLeft,
+                    size = bandSize,
+                    style = Stroke(width = geometry.bandWidth, cap = StrokeCap.Round)
                 )
 
-                // Overtime text: on the band's centreline, centred on the band, reading counter-clockwise
+                // 5. Overtime text on the band's centreline
                 if (overtimeMinutes > 0) {
-                    val otH = overtimeMinutes / 60
-                    val otM = overtimeMinutes % 60
-                    val otText = if (otH > 0) "+${otH}h ${otM}m" else "+${otM}m"
-                    otTextPaint.textSize = 10.5.sp.toPx()
+                    val otText = TimeFormatters.formatSignedMinutes(overtimeMinutes.toLong())
+                    otTextPaint.textSize = CircularWorkGaugeGeometry.OVERTIME_TEXT_DP.sp.toPx()
                     otTextPaint.color = overtimeTextColor.toArgb()
-                    otTextPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    otTextPaint.textAlign = Paint.Align.LEFT
 
-                    // Text reads upright only if its path runs clockwise in the top half and counter-clockwise in the bottom half.
-                    // Pick the direction from the band's middle so the label is never upside down.
-                    val bandMiddle = start + sweep / 2f
-                    val readsClockwise = kotlin.math.sin(Math.toRadians(bandMiddle.toDouble())) < 0.0
-                    val textArcPath = Path().apply {
-                        addArc(
-                            topLeft.x, topLeft.y,
-                            topLeft.x + diameter, topLeft.y + diameter,
-                            if (readsClockwise) bandMiddle - 45f else bandMiddle + 45f,
-                            if (readsClockwise) 90f else -90f
-                        )
-                    }
-                    val arcLen = (90f / 360f) * (Math.PI.toFloat() * diameter)
-                    val textWidth = otTextPaint.measureText(otText)
-                    val hOffset = (arcLen - textWidth) / 2f
                     val fm = otTextPaint.fontMetrics
-                    val vOffset = -(fm.ascent + fm.descent) / 2f
+                    val labelMetrics = CircularWorkGaugeGeometry.computeOvertimeLabelMetrics(
+                        diameter = diameter,
+                        sweep = geometry.sweep,
+                        textWidth = otTextPaint.measureText(otText),
+                        ascent = fm.ascent,
+                        descent = fm.descent
+                    )
+
+                    textArcPath.reset()
+                    textArcPath.addArc(
+                        topLeft.x,
+                        topLeft.y,
+                        topLeft.x + diameter,
+                        topLeft.y + diameter,
+                        labelMetrics.textArcStartAngle,
+                        labelMetrics.textArcSweepAngle
+                    )
 
                     drawIntoCanvas { canvas ->
                         canvas.nativeCanvas.drawTextOnPath(
                             otText,
                             textArcPath,
-                            hOffset,
-                            vOffset,
+                            labelMetrics.hOffset,
+                            labelMetrics.vOffset,
                             otTextPaint
                         )
                     }

@@ -7,7 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.flex.domain.model.WorkLocation
 import com.flex.testing.bddScenario
-import com.flex.ui.home.ManualTimeEntryDialog
+import com.flex.ui.home.dialogs.ManualTimeEntryDialog
 import com.flex.ui.theme.FlexTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule

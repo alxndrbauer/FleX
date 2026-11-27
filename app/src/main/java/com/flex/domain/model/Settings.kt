@@ -12,7 +12,7 @@ data class Settings(
     val carryOverVacationDays: Int = 0,
     val specialVacationDays: Int = 5,
     val specialVacationPaidOut: Boolean = false,
-    val settingsYear: Int = java.time.Year.now().value,
+    val settingsYear: Int = 2026,
     val geofenceEnabled: Boolean = false,
     val geofenceLat: Double = 0.0,
     val geofenceLon: Double = 0.0,

@@ -24,7 +24,7 @@ import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
-import com.flex.notification.BreakWarningScheduler
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.ui.home.HomeViewModel
 import com.flex.support.TestDates
 import com.flex.support.fixedClock
@@ -78,7 +78,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -100,7 +100,6 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val vm = HomeViewModel(
-            context = context,
             workDayRepository = workDayRepository,
             settingsRepository = settingsRepository,
             getMonthWorkDays = getMonthWorkDays,
@@ -110,9 +109,9 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             calculateQuota = calculateQuota,
             dataChangeEventBus = dataChangeEventBus,
             checkBreakViolation = checkBreakViolation,
-            breakWarningScheduler = breakWarningScheduler,
+            workSessionCoordinator = workSessionCoordinator,
             whatsNewPreferences = whatsNewPreferences,
-            backupPreferences = backupPreferences,
+            permissionStatusChecker = com.flex.ui.home.PermissionStatusChecker(context, backupPreferences),
             autoBookPlannedDaysUseCase = autoBookPlannedDays,
             checkTimeBlockOverlap = checkTimeBlockOverlap,
             clock = fixedClock()
@@ -134,7 +133,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -155,10 +154,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val viewModel = HomeViewModel(
-            context, workDayRepository, settingsRepository, getMonthWorkDays,
+            workDayRepository, settingsRepository, getMonthWorkDays,
             getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-            dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-            whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+            dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+            whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
             clock = fixedClock()
         )
 
@@ -192,7 +191,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -230,10 +229,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val viewModel = HomeViewModel(
-            context, workDayRepository, settingsRepository, getMonthWorkDays,
+            workDayRepository, settingsRepository, getMonthWorkDays,
             getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-            dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-            whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+            dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+            whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
             clock = fixedClock()
         )
 
@@ -275,7 +274,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -287,6 +286,17 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             currentWorkDay = updated
             workDayFlow.value = updated
             tb.id
+        }
+        coEvery { workSessionCoordinator.clockOut() } answers {
+            val day = currentWorkDay!!
+            val updated = day.copy(
+                timeBlocks = day.timeBlocks.map {
+                    if (it.endTime == null) it.copy(endTime = LocalTime.of(16, 0)) else it
+                }
+            )
+            currentWorkDay = updated
+            workDayFlow.value = updated
+            true
         }
 
         every { getSettings() } returns flowOf(Settings())
@@ -304,10 +314,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val viewModel = HomeViewModel(
-            context, workDayRepository, settingsRepository, getMonthWorkDays,
+            workDayRepository, settingsRepository, getMonthWorkDays,
             getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-            dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-            whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+            dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+            whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
             clock = fixedClock()
         )
 
@@ -420,7 +430,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -441,10 +451,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val viewModel = HomeViewModel(
-            context, workDayRepository, settingsRepository, getMonthWorkDays,
+            workDayRepository, settingsRepository, getMonthWorkDays,
             getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-            dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-            whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+            dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+            whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
             clock = fixedClock()
         )
 
@@ -479,7 +489,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
             val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
             val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-            val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+            val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
             val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
             val backupPreferences = mockk<BackupPreferences>(relaxed = true)
             val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -501,10 +511,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.isAutoBackupEnabled } returns false
 
             val customVm = HomeViewModel(
-                context, customRepo, settingsRepo, getMonthWorkDays,
+                customRepo, settingsRepo, getMonthWorkDays,
                 getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-                dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-                whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+                dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+                whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
                 CheckTimeBlockOverlapUseCase(),
                 clock = fixedClock()
             )
@@ -532,7 +542,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
             val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
             val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-            val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+            val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
             val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
             val backupPreferences = mockk<BackupPreferences>(relaxed = true)
             val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -554,10 +564,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.isAutoBackupEnabled } returns false
 
             val customVm = HomeViewModel(
-                context, customRepo, settingsRepo, getMonthWorkDays,
+                customRepo, settingsRepo, getMonthWorkDays,
                 getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-                dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-                whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+                dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+                whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
                 CheckTimeBlockOverlapUseCase(),
                 clock = fixedClock()
             )
@@ -585,7 +595,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
             val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
             val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-            val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+            val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
             val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
             val backupPreferences = mockk<BackupPreferences>(relaxed = true)
             val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -607,10 +617,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.isAutoBackupEnabled } returns false
 
             val customVm = HomeViewModel(
-                context, customRepo, settingsRepo, getMonthWorkDays,
+                customRepo, settingsRepo, getMonthWorkDays,
                 getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-                dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-                whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+                dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+                whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
                 CheckTimeBlockOverlapUseCase(),
                 clock = fixedClock()
             )
@@ -637,7 +647,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
             val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
             val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-            val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+            val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
             val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
             val backupPreferences = mockk<BackupPreferences>(relaxed = true)
             val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -659,10 +669,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.isAutoBackupEnabled } returns false
 
             return HomeViewModel(
-                context, repo, settingsRepo, getMonthWorkDays,
+                repo, settingsRepo, getMonthWorkDays,
                 getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-                dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-                whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+                dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+                whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
                 CheckTimeBlockOverlapUseCase(),
                 clock = fixedClock()
             )
@@ -746,7 +756,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
             val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
             val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-            val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+            val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
             val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
             val backupPreferences = mockk<BackupPreferences>(relaxed = true)
             val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -772,10 +782,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
             every { backupPreferences.isAutoBackupEnabled } returns false
 
             return HomeViewModel(
-                context, repo, settingsRepo, getMonthWorkDays,
+                repo, settingsRepo, getMonthWorkDays,
                 getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-                dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-                whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+                dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+                whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
                 CheckTimeBlockOverlapUseCase(),
                 clock = fixedClock()
             )
@@ -847,7 +857,7 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         val calculateQuota = mockk<CalculateQuotaUseCase>(relaxed = true)
         val dataChangeEventBus = mockk<DataChangeEventBus>(relaxed = true)
         val checkBreakViolation = mockk<CheckBreakViolationUseCase>(relaxed = true)
-        val breakWarningScheduler = mockk<BreakWarningScheduler>(relaxed = true)
+        val workSessionCoordinator = mockk<WorkSessionCoordinator>(relaxed = true)
         val whatsNewPreferences = mockk<WhatsNewPreferences>(relaxed = true)
         val backupPreferences = mockk<BackupPreferences>(relaxed = true)
         val autoBookPlannedDays = mockk<AutoBookPlannedDaysUseCase>(relaxed = true)
@@ -867,10 +877,10 @@ class HomeViewModelBehaviorSpec : BehaviorSpec({
         every { backupPreferences.isAutoBackupEnabled } returns false
 
         val vm = HomeViewModel(
-            context, repo, settingsRepo, getMonthWorkDays,
+            repo, settingsRepo, getMonthWorkDays,
             getSettings, calculateDayWorkTime, realCalc, calculateQuota,
-            dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-            whatsNewPreferences, backupPreferences, autoBookPlannedDays,
+            dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+            whatsNewPreferences, com.flex.ui.home.PermissionStatusChecker(context, backupPreferences), autoBookPlannedDays,
             CheckTimeBlockOverlapUseCase(),
             clock = fixedClock()
         )

@@ -183,7 +183,7 @@ class ExportServiceTest {
         val csv = outputStream.toString(Charsets.UTF_8.name())
         assertThat(csv).contains("15.07.2026;Mittwoch;Arbeit;HO;08:30;12:00;3:30;-;3:30;-;-;\n")
         assertThat(csv).contains("15.07.2026;Mittwoch;Arbeit;Büro;13:00;17:00;4:00;-;4:00;-;-;\n")
-        assertThat(csv).contains("15.07.2026;Mittwoch;Gesamt;-;08:30;17:00;7:30;1:00;6:30;7:06;0:36;Split tag\n")
+        assertThat(csv).contains("15.07.2026;Mittwoch;Gesamt;-;08:30;17:00;7:30;1:00;6:30;7:06;-0:36;Split tag\n")
     }
 
     @Test
@@ -218,6 +218,53 @@ class ExportServiceTest {
         val csv = outputStream.toString(Charsets.UTF_8.name())
         val linesForDate = csv.lines().filter { it.startsWith("03.09.2026;") }
         assertThat(linesForDate).hasSize(1)
-        assertThat(linesForDate.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;1:26;")
+        assertThat(linesForDate.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")
+    }
+
+    @Test
+    fun `exportToCsv summary row includes minus sign when total diff is negative`() {
+        val row = ExportDayRow(
+            date = LocalDate.of(2026, 9, 3),
+            dayType = DayType.WORK,
+            location = WorkLocation.HOME_OFFICE,
+            startTime = LocalTime.of(8, 51),
+            endTime = LocalTime.of(16, 38),
+            grossMinutes = 340,
+            breakMinutes = 130,
+            netMinutes = 340,
+            targetMinutes = 426,
+            note = null
+        )
+        val data = ExportData(
+            yearMonth = YearMonth.of(2026, 9),
+            rows = listOf(row),
+            totalNetMinutes = 340,
+            totalTargetMinutes = 426,
+            settings = Settings()
+        )
+
+        val outputStream = ByteArrayOutputStream()
+        whenever(contentResolver.openOutputStream(uri)).thenReturn(outputStream)
+
+        exportService.exportToCsv(data, uri, contentResolver)
+
+        val csv = outputStream.toString(Charsets.UTF_8.name())
+        assertThat(csv).contains(";;;;;;;Gesamt;;5:40;7:06;-1:26;")
+    }
+
+    @Test
+    fun `exportToCsv throws IOException when openOutputStream returns null`() {
+        val data = ExportData(
+            yearMonth = YearMonth.of(2026, 9),
+            rows = emptyList(),
+            totalNetMinutes = 0,
+            totalTargetMinutes = 0,
+            settings = Settings()
+        )
+        whenever(contentResolver.openOutputStream(uri)).thenReturn(null)
+
+        org.junit.jupiter.api.assertThrows<java.io.IOException> {
+            exportService.exportToCsv(data, uri, contentResolver)
+        }
     }
 }

@@ -19,7 +19,9 @@ class ThemePreferences @Inject constructor(
         context.getSharedPreferences("theme_prefs", Context.MODE_PRIVATE)
 
     private val _themeMode = MutableStateFlow(
-        ThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
+        runCatching {
+            ThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
+        }.getOrDefault(ThemeMode.SYSTEM)
     )
     val themeModeFlow: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 

@@ -161,13 +161,13 @@ class OfficeQuotaBehaviorSpec : BehaviorSpec({
             // Bereinigte Basis: 8520 min - (10 * 426 min) = 4260 min
             // 4 Bürotage à 426 min = 1704 min
             // Quote auf bereinigter Basis: 1704 / 4260 = 40.0%
-            val vacationDays = (1..5).map { day ->
+            val vacationDays = listOf(1, 2, 3, 4, 7).map { day ->
                 createNeutralDay(LocalDate.of(2026, 9, day), DayType.VACATION)
             }
-            val sickDays = (6..10).map { day ->
+            val sickDays = listOf(8, 9, 10, 11, 14).map { day ->
                 createNeutralDay(LocalDate.of(2026, 9, day), DayType.SICK_DAY)
             }
-            val officeDays = (11..14).map { day ->
+            val officeDays = listOf(15, 16, 17, 18).map { day ->
                 createFullDay(LocalDate.of(2026, 9, day), WorkLocation.OFFICE, 426)
             }
             val allDays = vacationDays + sickDays + officeDays
@@ -203,9 +203,9 @@ class OfficeQuotaBehaviorSpec : BehaviorSpec({
                 createNeutralDay(LocalDate.of(2026, 9, 2), DayType.VACATION),
                 createNeutralDay(LocalDate.of(2026, 9, 3), DayType.FLEX_DAY),
                 createNeutralDay(LocalDate.of(2026, 9, 4), DayType.FLEX_DAY),
-                createNeutralDay(LocalDate.of(2026, 9, 5), DayType.SPECIAL_VACATION)
+                createNeutralDay(LocalDate.of(2026, 9, 7), DayType.SPECIAL_VACATION)
             )
-            val officeDays = (6..11).map { day ->
+            val officeDays = listOf(8, 9, 10, 11, 14, 15).map { day ->
                 createFullDay(LocalDate.of(2026, 9, day), WorkLocation.OFFICE, 426)
             }
 

@@ -23,8 +23,8 @@ import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.model.BreakCheckResult
 import com.flex.domain.usecase.CheckBreakViolationUseCase
 import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.WhatsNewPreferences
-import com.flex.notification.BreakWarningScheduler
 import com.flex.support.TestDates
 import com.flex.support.fixedClock
 import android.content.Context
@@ -65,7 +65,7 @@ class HomeViewModelWorkTimeRuleTest : BaseUnitTest() {
     @Mock private lateinit var calculateQuota: CalculateQuotaUseCase
     @Mock private lateinit var dataChangeEventBus: DataChangeEventBus
     @Mock private lateinit var checkBreakViolation: CheckBreakViolationUseCase
-    @Mock private lateinit var breakWarningScheduler: BreakWarningScheduler
+    @Mock private lateinit var workSessionCoordinator: WorkSessionCoordinator
     @Mock private lateinit var whatsNewPreferences: WhatsNewPreferences
     @Mock private lateinit var backupPreferences: com.flex.data.backup.BackupPreferences
     @Mock private lateinit var autoBookPlannedDays: com.flex.domain.usecase.AutoBookPlannedDaysUseCase
@@ -101,11 +101,11 @@ class HomeViewModelWorkTimeRuleTest : BaseUnitTest() {
     }
 
     private fun createViewModel() = HomeViewModel(
-        context, workDayRepository, settingsRepository, getMonthWorkDays,
+        workDayRepository, settingsRepository, getMonthWorkDays,
         getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
-        dataChangeEventBus, checkBreakViolation, breakWarningScheduler,
-        whatsNewPreferences, backupPreferences, autoBookPlannedDays,
-        CheckTimeBlockOverlapUseCase(),
+        dataChangeEventBus, checkBreakViolation, workSessionCoordinator,
+        whatsNewPreferences, PermissionStatusChecker(context, backupPreferences),
+        autoBookPlannedDays, CheckTimeBlockOverlapUseCase(),
         clock = fixedClock()
     )
 

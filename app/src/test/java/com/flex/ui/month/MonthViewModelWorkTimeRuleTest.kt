@@ -413,7 +413,7 @@ class MonthViewModelWorkTimeRuleTest : BaseUnitTest() {
     fun `totalWorkMinutes correctly computes zero when all days are neutral`() = runTest {
         // Given: An entire month of vacation days, with no workTimeRules
         val month = YearMonth.from(TestDates.FRIDAY).minusMonths(2)
-        val vacationDays = (1..5).map { day ->
+        val vacationDays = listOf(3, 4, 5, 6, 7).map { day ->
             WorkDay(
                 id = day.toLong(),
                 date = month.atDay(day),

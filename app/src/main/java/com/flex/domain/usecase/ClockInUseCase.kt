@@ -1,10 +1,10 @@
 package com.flex.domain.usecase
 
-import com.flex.data.local.PausePreferences
 import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
+import com.flex.domain.repository.PauseStateRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -14,7 +14,7 @@ import javax.inject.Inject
 
 class ClockInUseCase @Inject constructor(
     private val workDayRepository: WorkDayRepository,
-    private val pausePreferences: PausePreferences,
+    private val pauseStateRepository: PauseStateRepository,
     private val clock: Clock = Clock.systemDefaultZone()
 ) {
     suspend operator fun invoke(locationOverride: WorkLocation? = null): Boolean {
@@ -22,7 +22,7 @@ class ClockInUseCase @Inject constructor(
         val existingDay = workDayRepository.getWorkDay(today).first()
         if (existingDay?.timeBlocks?.any { it.endTime == null } == true) return false
 
-        pausePreferences.clearPause()
+        pauseStateRepository.clearPause()
 
         val isBT = existingDay?.dayType == DayType.BUSINESS_TRIP
         val location = if (isBT) {

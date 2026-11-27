@@ -5,7 +5,6 @@ import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.WorkDayRepository
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -22,7 +21,6 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
 
     Given("die Planung eines zukünftigen Tages als Büro") {
         val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
-        val saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
         coEvery { workDayRepository.saveWorkDay(any()) } returns 101L
 
         When("ein Tag als Büro geplant wird (isPlanned = true, location = OFFICE)") {
@@ -47,7 +45,7 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
                 )
             )
 
-            val savedId = saveWorkDayUseCase(officeDay)
+            val savedId = workDayRepository.saveWorkDay(officeDay)
 
             Then("wird der Tag erfolgreich mit isPlanned = true und Standort OFFICE gespeichert") {
                 savedId shouldBe 101L
@@ -66,7 +64,6 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
 
     Given("die Planung eines zukünftigen Tages als Home-Office") {
         val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
-        val saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
         coEvery { workDayRepository.saveWorkDay(any()) } returns 102L
 
         When("ein Tag als Home-Office geplant wird (isPlanned = true, location = HOME_OFFICE)") {
@@ -91,7 +88,7 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
                 )
             )
 
-            val savedId = saveWorkDayUseCase(homeOfficeDay)
+            val savedId = workDayRepository.saveWorkDay(homeOfficeDay)
 
             Then("wird der Tag als geplanter Home-Office-Tag gespeichert") {
                 savedId shouldBe 102L
@@ -108,7 +105,6 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
 
     Given("die Planung eines Tages als Urlaub") {
         val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
-        val saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
         coEvery { workDayRepository.saveWorkDay(any()) } returns 103L
 
         When("ein Tag als Urlaub geplant wird (dayType = VACATION, isPlanned = true)") {
@@ -123,7 +119,7 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
                 timeBlocks = emptyList()
             )
 
-            val savedId = saveWorkDayUseCase(vacationDay)
+            val savedId = workDayRepository.saveWorkDay(vacationDay)
 
             Then("wird der Tag mit DayType VACATION und isPlanned = true hinterlegt") {
                 savedId shouldBe 103L
@@ -183,8 +179,7 @@ class DayPlanningBehaviorSpec : BehaviorSpec({
 
             coEvery { workDayRepository.saveWorkDay(resetDay) } returns 42L
 
-            val saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
-            val updatedId = saveWorkDayUseCase(resetDay)
+            val updatedId = workDayRepository.saveWorkDay(resetDay)
 
             Then("ist die Planung aufgehoben und der Tag nicht mehr als geplant markiert") {
                 updatedId shouldBe 42L

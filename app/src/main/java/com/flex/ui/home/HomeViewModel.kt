@@ -27,23 +27,17 @@ import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.model.BreakCheckResult
 import com.flex.domain.usecase.CheckBreakViolationUseCase
+import com.flex.domain.usecase.CheckSpecialVacationEligibilityUseCase
 import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
 import com.flex.domain.usecase.AutoBookPlannedDaysUseCase
+import com.flex.domain.usecase.ObserveYearContextUseCase
+import com.flex.domain.usecase.YearContext
 import com.flex.domain.usecase.YearContextResolver
 import com.flex.BuildConfig
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.WhatsNewPreferences
-import com.flex.notification.BreakWarningScheduler
-import android.app.ActivityManager
-import android.content.Context
-import android.content.Intent
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.PowerManager
-import androidx.core.content.ContextCompat
-import com.flex.notification.WorkTimerService
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,8 +60,9 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 data class HomeUiState(
-    val today: LocalDate = LocalDate.now(),
-    val selectedDate: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
+    val selectedDate: LocalDate = LocalDate.of(2026, 1, 1),
+    val now: LocalTime = LocalTime.of(12, 0),
     val workDay: WorkDay? = null,
     val timeBlocks: List<TimeBlock> = emptyList(),
     val isClockRunning: Boolean = false,
@@ -114,7 +109,6 @@ data class HomeUiState(
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val workDayRepository: WorkDayRepository,
     private val settingsRepository: SettingsRepository,
     private val getMonthWorkDays: GetMonthWorkDaysUseCase,
@@ -124,14 +118,16 @@ class HomeViewModel @Inject constructor(
     private val calculateQuota: CalculateQuotaUseCase,
     private val dataChangeEventBus: DataChangeEventBus,
     private val checkBreakViolation: CheckBreakViolationUseCase,
-    private val breakWarningScheduler: BreakWarningScheduler,
+    private val workSessionCoordinator: WorkSessionCoordinator,
     private val whatsNewPreferences: WhatsNewPreferences,
-    private val backupPreferences: com.flex.data.backup.BackupPreferences,
+    private val permissionStatusChecker: PermissionStatusChecker,
     private val autoBookPlannedDaysUseCase: AutoBookPlannedDaysUseCase,
     private val checkTimeBlockOverlap: CheckTimeBlockOverlapUseCase = CheckTimeBlockOverlapUseCase(),
     private val calculateProjectedEndTime: CalculateProjectedEndTimeUseCase = CalculateProjectedEndTimeUseCase(),
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime)
+    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
+    private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver),
+    private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -146,13 +142,21 @@ class HomeViewModel @Inject constructor(
     private val _remainingMinutes = MutableStateFlow<Int?>(null)
     val remainingMinutes: StateFlow<Int?> = _remainingMinutes.asStateFlow()
 
-    private var cachedWorkTimeRules: List<WorkTimeRule> = emptyList()
-    private var cachedMonthDays: List<WorkDay> = emptyList()
-    private var cachedYearDays: List<WorkDay> = emptyList()
-    private var cachedMonthStartOvertime: Long = 0L
-    private var cachedTodayYearSettings: Settings = Settings()
+    private data class LiveCalculationSnapshot(
+        val workTimeRules: List<WorkTimeRule> = emptyList(),
+        val monthDays: List<WorkDay> = emptyList(),
+        val yearDays: List<WorkDay> = emptyList(),
+        val monthStartOvertime: Long = 0L,
+        val todayYearSettings: Settings = Settings()
+    )
 
-    private fun computeRemainingMinutes(state: HomeUiState, workTimeRules: List<WorkTimeRule> = cachedWorkTimeRules): Int? {
+    @Volatile
+    private var liveSnapshot: LiveCalculationSnapshot? = null
+
+    private fun computeRemainingMinutes(
+        state: HomeUiState,
+        workTimeRules: List<WorkTimeRule> = liveSnapshot?.workTimeRules.orEmpty()
+    ): Int? {
         val today = LocalDate.now(clock)
         if (state.selectedDate != today) return null
         if (state.timeBlocks.isEmpty()) return null
@@ -173,7 +177,10 @@ class HomeViewModel @Inject constructor(
         return (dailyTarget - result.netMinutes).toInt().coerceAtLeast(0)
     }
 
-    private fun computeProjectedEndTime(state: HomeUiState, workTimeRules: List<WorkTimeRule> = cachedWorkTimeRules): ProjectedEndTime? {
+    private fun computeProjectedEndTime(
+        state: HomeUiState,
+        workTimeRules: List<WorkTimeRule> = liveSnapshot?.workTimeRules.orEmpty()
+    ): ProjectedEndTime? {
         val today = LocalDate.now(clock)
         if (!state.isClockRunning || state.selectedDate != today || state.timeBlocks.isEmpty()) return null
         val rule = settingsRepository.getWorkTimeRuleForDate(today, workTimeRules)
@@ -193,7 +200,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private val _selectedDate = MutableStateFlow(LocalDate.now(clock))
-    private val _refreshTrigger = MutableStateFlow(Unit)
+    private val _refreshTrigger = MutableStateFlow(0)
     private val _localDayTypeOverride = MutableStateFlow<DayType?>(null)
 
     init {
@@ -251,10 +258,17 @@ class HomeViewModel @Inject constructor(
                 .copy(dayType = state.selectedDayType, timeBlocks = blocksForCalc)
             val todayYearMonth = YearMonth.from(today)
             val selectedYearMonth = YearMonth.from(state.selectedDate)
-            val liveMonthDays = cachedMonthDays.filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
-            val liveYearDays = cachedYearDays.filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
-            val liveFlextime = calculateFlextime(liveYearDays, cachedTodayYearSettings, todayYearMonth, cachedWorkTimeRules)
-            val liveMonthlyFlextime = calculateFlextime(liveMonthDays, state.settings.copy(initialOvertimeMinutes = cachedMonthStartOvertime.toInt()), selectedYearMonth, cachedWorkTimeRules)
+            val snapshot = liveSnapshot
+            val snapshotRules = snapshot?.workTimeRules.orEmpty()
+            val liveMonthDays = snapshot?.monthDays.orEmpty().filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
+            val liveYearDays = snapshot?.yearDays.orEmpty().filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
+            val liveFlextime = calculateFlextime(liveYearDays, snapshot?.todayYearSettings ?: Settings(), todayYearMonth, snapshotRules)
+            val liveMonthlyFlextime = calculateFlextime(
+                liveMonthDays,
+                state.settings.copy(initialOvertimeMinutes = (snapshot?.monthStartOvertime ?: 0L).toInt()),
+                selectedYearMonth,
+                snapshotRules
+            )
             val liveOverlap = checkTimeBlockOverlap(state.timeBlocks, now)
 
             _uiState.update {
@@ -296,74 +310,61 @@ class HomeViewModel @Inject constructor(
                     val today = LocalDate.now(clock)
                     val yearMonth = YearMonth.from(date)
                     val todayYearMonth = YearMonth.from(today)
-                    val currentYearDaysFlow = workDayRepository.getWorkDaysForYear(today.year)
-                    val selectedYearDaysFlow = if (date.year == today.year) {
-                        currentYearDaysFlow
-                    } else {
-                        workDayRepository.getWorkDaysForYear(date.year)
-                    }
-                    // In a year after settingsYear the balance includes the previous year's days
-                    // as long as the year change has not moved the balance into settings yet.
-                    val previousYearDaysFlow = workDayRepository.getWorkDaysForYear(date.year - 1)
-                    val closingsFlow = settingsRepository.observeYearClosingsOrEmpty()
                     combine(
-                        workDayRepository.getWorkDay(date),
                         getSettings(),
-                        getMonthWorkDays(yearMonth),
-                        settingsRepository.getQuotaRules(),
-                        currentYearDaysFlow,
-                        selectedYearDaysFlow,
-                        previousYearDaysFlow,
                         settingsRepository.getWorkTimeRules(),
-                        closingsFlow
-                    ) { arr ->
-                        val workDay = arr[0] as WorkDay?
-                        val settings = arr[1] as Settings
-                        @Suppress("UNCHECKED_CAST")
-                        val monthDays = arr[2] as List<WorkDay>
-                        @Suppress("UNCHECKED_CAST")
-                        val rules = arr[3] as List<com.flex.domain.model.QuotaRule>
-                        @Suppress("UNCHECKED_CAST")
-                        val currentYearDays = arr[4] as List<WorkDay>
-                        @Suppress("UNCHECKED_CAST")
-                        val selectedYearDays = arr[5] as List<WorkDay>
-                        @Suppress("UNCHECKED_CAST")
-                        val previousYearDays = arr[6] as List<WorkDay>
-                        @Suppress("UNCHECKED_CAST")
-                        val workTimeRules = arr[7] as List<com.flex.domain.model.WorkTimeRule>
-                        @Suppress("UNCHECKED_CAST")
-                        val closings = arr[8] as List<com.flex.domain.model.YearClosing>
+                        settingsRepository.observeYearClosingsOrEmpty()
+                    ) { settings, workTimeRules, closings ->
+                        Triple(settings, workTimeRules, closings)
+                    }.flatMapLatest { (settings, workTimeRules, closings) ->
                         val closingsByYear = closings.associateBy { it.year }
-                        val daysByYear = (currentYearDays + selectedYearDays + previousYearDays)
-                            .distinctBy { it.date }
-                            .groupBy { it.date.year }
-                        val (selectedYearSettings, yearDays) = yearContextResolver.buildFlextimeInputForYear(
+                        val selectedYearContextFlow = observeYearContext.observeForFlextime(
                             targetYear = date.year,
                             settings = settings,
                             closingsByYear = closingsByYear,
-                            targetYearWorkDays = selectedYearDays,
-                            otherYearsWorkDaysLookup = { y -> daysByYear[y].orEmpty() },
                             workTimeRules = workTimeRules
                         )
-                        val (todayYearSettings, currentYearFlextimeDays) = yearContextResolver.buildFlextimeInputForYear(
-                            targetYear = today.year,
-                            settings = settings,
-                            closingsByYear = closingsByYear,
-                            targetYearWorkDays = currentYearDays,
-                            otherYearsWorkDaysLookup = { y -> daysByYear[y].orEmpty() },
-                            workTimeRules = workTimeRules
-                        )
-
-                        val rule = settingsRepository.getQuotaRuleForMonth(yearMonth, rules)
-                        val qPercent = rule?.officeQuotaPercent ?: settings.officeQuotaPercent
-                        val qDays = rule?.officeQuotaMinDays ?: settings.officeQuotaMinDays
-
-                        val rawDayType = override ?: workDay?.dayType ?: DayType.WORK
-                        val selectedDayType = if (rawDayType == DayType.SPECIAL_VACATION && isSpecialVacationBlocked(date, selectedYearSettings)) {
-                            DayType.WORK
+                        val todayYearContextFlow = if (date.year == today.year) {
+                            selectedYearContextFlow
                         } else {
-                            rawDayType
+                            observeYearContext.observeForFlextime(
+                                targetYear = today.year,
+                                settings = settings,
+                                closingsByYear = closingsByYear,
+                                workTimeRules = workTimeRules
+                            )
                         }
+                        combine(
+                            workDayRepository.getWorkDay(date),
+                            getMonthWorkDays(yearMonth),
+                            settingsRepository.getQuotaRules(),
+                            selectedYearContextFlow,
+                            todayYearContextFlow
+                        ) { arr ->
+                            val workDay = arr[0] as WorkDay?
+                            @Suppress("UNCHECKED_CAST")
+                            val monthDays = arr[1] as List<WorkDay>
+                            @Suppress("UNCHECKED_CAST")
+                            val rules = arr[2] as List<com.flex.domain.model.QuotaRule>
+                            val selectedYearContext = arr[3] as YearContext
+                            val todayYearContext = arr[4] as YearContext
+                            val selectedYearSettings = selectedYearContext.effectiveSettings
+                            val yearDays = selectedYearContext.flextimeWorkDays
+                            val todayYearSettings = todayYearContext.effectiveSettings
+                            val currentYearFlextimeDays = todayYearContext.flextimeWorkDays
+
+                            val rule = settingsRepository.getQuotaRuleForMonth(yearMonth, rules)
+                            val qPercent = rule?.officeQuotaPercent ?: settings.officeQuotaPercent
+                            val qDays = rule?.officeQuotaMinDays ?: settings.officeQuotaMinDays
+
+                            val rawDayType = override ?: workDay?.dayType ?: DayType.WORK
+                            val selectedDayType = if (rawDayType == DayType.SPECIAL_VACATION &&
+                                checkSpecialVacationEligibility.isBlocked(date, selectedYearSettings)
+                            ) {
+                                DayType.WORK
+                            } else {
+                                rawDayType
+                            }
                         val isBusinessTrip = selectedDayType == DayType.BUSINESS_TRIP
 
                         val timeBlocks = workDay?.timeBlocks ?: emptyList()
@@ -400,29 +401,29 @@ class HomeViewModel @Inject constructor(
                         // (running blocks count as 0 min, empty entries from auto-clockin etc.
                         // would wrongly deduct the full daily target before the day is over).
                         fun hasCompletedBlocks(day: WorkDay) = day.timeBlocks.any { it.endTime != null }
-                        fun isWorkLike(dayType: DayType) = dayType == DayType.WORK || dayType == DayType.BUSINESS_TRIP || dayType == DayType.SATURDAY_BONUS
                         val actualMonthDays = monthDays.filter { !it.isPlanned }.mapNotNull { day ->
                             val resolved = if (day.date == today && workDay != null && date == today) workDay else day
-                            if (resolved.date == today && isWorkLike(resolved.dayType) && !hasCompletedBlocks(resolved)) null
+                            if (resolved.date == today && resolved.dayType.isWorkLike && !hasCompletedBlocks(resolved)) null
                             else resolved
                         }
 
                         // Cumulative flextime: all year's actual days (not planned), with today replaced
                         val actualYearDays = currentYearFlextimeDays.filter { !it.isPlanned }.mapNotNull { day ->
                             val resolved = if (day.date == today && workDay != null && date == today) workDay else day
-                            if (resolved.date == today && isWorkLike(resolved.dayType) && !hasCompletedBlocks(resolved)) null
+                            if (resolved.date == today && resolved.dayType.isWorkLike && !hasCompletedBlocks(resolved)) null
                             else resolved
                         }
-                        cachedWorkTimeRules = workTimeRules
-                        cachedMonthDays = monthDays
-                        cachedYearDays = currentYearFlextimeDays
-                        cachedTodayYearSettings = todayYearSettings
-
                         val baseYDays = yearDays.filter { !it.isPlanned && it.date.isBefore(date) }
                         val baseFlextime = calculateFlextime(baseYDays, selectedYearSettings, yearMonth, workTimeRules)
                         // Monthly sums start from the overtime balance at the beginning of the month
                         val monthStartOvertime = calculateFlextime.overtimeBalanceAtStart(yearDays, selectedYearSettings, yearMonth, workTimeRules)
-                        cachedMonthStartOvertime = monthStartOvertime
+                        liveSnapshot = LiveCalculationSnapshot(
+                            workTimeRules = workTimeRules,
+                            monthDays = monthDays,
+                            yearDays = currentYearFlextimeDays,
+                            monthStartOvertime = monthStartOvertime,
+                            todayYearSettings = todayYearSettings
+                        )
                         val monthSettings = selectedYearSettings.copy(initialOvertimeMinutes = monthStartOvertime.toInt())
 
                         val (flextime, monthlyFlextime, liveFlextime, liveMonthlyFlextime) = if (isRunning && isToday) {
@@ -448,7 +449,7 @@ class HomeViewModel @Inject constructor(
 
                         val daysThroughSelectedDate = yearDays.filter { !it.isPlanned && !it.date.isAfter(date) }.mapNotNull { day ->
                             val resolved = if (day.date == today && workDay != null && date == today) workDay else day
-                            if (resolved.date == today && isWorkLike(resolved.dayType) && !hasCompletedBlocks(resolved)) null
+                            if (resolved.date == today && resolved.dayType.isWorkLike && !hasCompletedBlocks(resolved)) null
                             else resolved
                         }
                         val selectedDateFlextime = if (date == today) {
@@ -473,6 +474,7 @@ class HomeViewModel @Inject constructor(
                             HomeUiState(
                                 today = today,
                                 selectedDate = date,
+                                now = now,
                                 workDay = workDay,
                                 timeBlocks = timeBlocks,
                                 isClockRunning = isRunning,
@@ -507,15 +509,17 @@ class HomeViewModel @Inject constructor(
                             workTimeRules
                         )
                     }
+                    }
                 }
                 .collect { (state, rules) ->
                     val wasRunning = _uiState.value.isClockRunning
-                    _uiState.value = state.copy(projectedEndTime = computeProjectedEndTime(state, rules))
+                    val projected = computeProjectedEndTime(state, rules)
+                    _uiState.update { state.copy(projectedEndTime = projected) }
                     _remainingMinutes.value = computeRemainingMinutes(state, rules)
                     checkPermissions(state.settings)
                     // Restart service if clocked in and it was just loaded (first emission)
                     if (!wasRunning && state.isClockRunning && state.settings.workTimerNotificationEnabled) {
-                        startWorkTimerService()
+                        workSessionCoordinator.startWorkTimerIfEnabled(state.settings)
                     }
                 }
         }
@@ -529,57 +533,22 @@ class HomeViewModel @Inject constructor(
 
     fun onResume() {
         checkPermissions()
-        autoBookPlannedDays()
         updateLiveWorkTime()
     }
 
     fun checkPermissions(settings: Settings = _uiState.value.settings) {
-        fun granted(permission: String) =
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-        val issues = buildList {
-            if (settings.geofenceEnabled) {
-                val bgOk = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) || !bgOk) {
-                    add("Geofencing")
-                } else {
-                    val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                    if (powerManager != null &&
-                        !powerManager.isIgnoringBatteryOptimizations(context.packageName)
-                    ) {
-                        add("Akku-Optimierung")
-                    }
-                    val activityManager =
-                        context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                    if (activityManager?.isBackgroundRestricted == true) {
-                        add("Hintergrund eingeschränkt")
-                    }
-                }
-            }
-            if (settings.wifiAutoStampEnabled && !granted(Manifest.permission.ACCESS_FINE_LOCATION))
-                add("WLAN-Stempel")
-            if (settings.calendarSyncEnabled && settings.calendarId != -1L &&
-                (!granted(Manifest.permission.READ_CALENDAR) || !granted(Manifest.permission.WRITE_CALENDAR)))
-                add("Kalender-Sync")
-            if (backupPreferences.isAutoBackupEnabled) {
-                val dirUriString = backupPreferences.autoBackupDirectoryUri
-                if (dirUriString != null) {
-                    val hasPersistedPermission = context.contentResolver.persistedUriPermissions
-                        .any { it.uri.toString() == dirUriString && it.isWritePermission }
-                    if (!hasPersistedPermission) add("Auto-Backup")
-                }
-            }
-        }
+        val issues = permissionStatusChecker.checkIssues(settings)
         _uiState.update { it.copy(permissionIssues = issues) }
     }
 
-    fun goToPreviousDay() {        _localDayTypeOverride.value = null
-        _selectedDate.value = _selectedDate.value.minusDays(1)
+    fun goToPreviousDay() {
+        _localDayTypeOverride.value = null
+        _selectedDate.update { it.minusDays(1) }
     }
 
     fun goToNextDay() {
         _localDayTypeOverride.value = null
-        _selectedDate.value = _selectedDate.value.plusDays(1)
+        _selectedDate.update { it.plusDays(1) }
     }
 
     fun goToToday() {
@@ -596,9 +565,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             val now = LocalTime.now(clock).withSecond(0).withNano(0)
-            val workLikeTypes = setOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS)
             val targetDayType = when {
-                state.selectedDayType in workLikeTypes -> state.selectedDayType
+                state.selectedDayType.isWorkLike -> state.selectedDayType
                 state.workDay != null -> state.workDay.dayType
                 else -> DayType.WORK
             }
@@ -635,14 +603,14 @@ class HomeViewModel @Inject constructor(
             workDayRepository.saveTimeBlock(
                 TimeBlock(workDayId = workDayId, startTime = now, location = effectiveLocation)
             )
-            if (state.settings.breakWarningEnabled && !isBT) {
-                breakWarningScheduler.scheduleWarning(now)
-            }
-            if (state.settings.workTimerNotificationEnabled) {
-                startWorkTimerService()
-            }
+            workSessionCoordinator.syncSystemState(
+                isRunning = true,
+                isPaused = false,
+                runningBlockStartTime = now,
+                isBusinessTrip = isBT,
+                settings = state.settings
+            )
             _localDayTypeOverride.value = null
-            updateQuickSettingsTile()
         }
     }
 
@@ -650,51 +618,30 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             val runningBlock = state.timeBlocks.find { it.endTime == null } ?: return@launch
-            val now = LocalTime.now(clock).withSecond(0).withNano(0)
-
-            workDayRepository.saveTimeBlock(
-                runningBlock.copy(endTime = now)
-            )
-            breakWarningScheduler.cancelWarning()
-            stopWorkTimerService()
-            updateQuickSettingsTile()
+            if (state.selectedDate == LocalDate.now(clock)) {
+                workSessionCoordinator.clockOut()
+            } else {
+                val now = LocalTime.now(clock).withSecond(0).withNano(0)
+                workDayRepository.saveTimeBlock(
+                    runningBlock.copy(endTime = now)
+                )
+                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
+            }
         }
-    }
-
-    private fun updateQuickSettingsTile() {
-        android.service.quicksettings.TileService.requestListeningState(
-            context,
-            android.content.ComponentName(context, com.flex.tile.QuickSettingsTileService::class.java)
-        )
-    }
-
-    private fun startWorkTimerService() {
-        context.startForegroundService(Intent(context, WorkTimerService::class.java))
-    }
-
-    private fun stopWorkTimerService() {
-        context.stopService(Intent(context, WorkTimerService::class.java))
     }
 
     fun setLocation(location: WorkLocation) {
         viewModelScope.launch {
-            val state = _uiState.value
-            _uiState.value = state.copy(selectedLocation = location)
-            state.workDay?.let { workDay ->
+            _uiState.update { it.copy(selectedLocation = location) }
+            _uiState.value.workDay?.let { workDay ->
                 workDayRepository.saveWorkDay(workDay.copy(location = location))
             }
         }
     }
 
-    private fun isSpecialVacationBlocked(date: LocalDate, settings: Settings): Boolean {
-        val isPaidOut = settings.specialVacationPaidOut && settings.settingsYear == date.year
-        val isAfterOct31 = date.isAfter(LocalDate.of(date.year, 10, 31))
-        return isPaidOut || isAfterOct31
-    }
-
     fun setDayType(dayType: DayType) {
         val state = _uiState.value
-        val isPaidOutBlocked = state.isSpecialVacationPaidOut || state.selectedDate.isAfter(LocalDate.of(state.selectedDate.year, 10, 31))
+        val isPaidOutBlocked = checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
         if (dayType == DayType.SPECIAL_VACATION && isPaidOutBlocked) {
             return
         }
@@ -707,7 +654,7 @@ class HomeViewModel @Inject constructor(
     fun saveManualEntry(startTime: LocalTime, endTime: LocalTime, location: WorkLocation) {
         viewModelScope.launch {
             val state = _uiState.value
-            val isPaidOutBlocked = state.isSpecialVacationPaidOut || state.selectedDate.isAfter(LocalDate.of(state.selectedDate.year, 10, 31))
+            val isPaidOutBlocked = checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
             val targetDayType = if (state.selectedDayType == DayType.SPECIAL_VACATION && isPaidOutBlocked) {
                 DayType.WORK
             } else {
@@ -754,7 +701,9 @@ class HomeViewModel @Inject constructor(
     fun saveDurationEntry(totalMinutes: Int, location: WorkLocation) {
         viewModelScope.launch {
             val state = _uiState.value
-            val targetDayType = if (state.selectedDayType == DayType.SPECIAL_VACATION && isSpecialVacationBlocked(state.selectedDate, state.settings)) {
+            val targetDayType = if (state.selectedDayType == DayType.SPECIAL_VACATION &&
+                checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
+            ) {
                 DayType.WORK
             } else {
                 state.selectedDayType
@@ -822,23 +771,15 @@ class HomeViewModel @Inject constructor(
                 block.copy(startTime = startTime, endTime = endTime, location = effectiveLocation, isDuration = isDuration)
             )
             if (wasRunning && !isNowRunning) {
-                breakWarningScheduler.cancelWarning()
-                stopWorkTimerService()
-                updateQuickSettingsTile()
-            } else if (!wasRunning && isNowRunning) {
-                val state = _uiState.value
-                if (state.settings.breakWarningEnabled) {
-                    breakWarningScheduler.scheduleWarning(startTime)
-                }
-                if (state.settings.workTimerNotificationEnabled) {
-                    startWorkTimerService()
-                }
-                updateQuickSettingsTile()
-            } else if (wasRunning && isNowRunning) {
-                val intent = Intent(context, WorkTimerService::class.java).apply {
-                    action = WorkTimerService.ACTION_UPDATE
-                }
-                context.startForegroundService(intent)
+                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
+            } else if (isNowRunning) {
+                workSessionCoordinator.syncSystemState(
+                    isRunning = true,
+                    isPaused = false,
+                    runningBlockStartTime = startTime,
+                    isBusinessTrip = isBT,
+                    settings = _uiState.value.settings
+                )
             }
         }
     }
@@ -855,11 +796,13 @@ class HomeViewModel @Inject constructor(
             }
             if (wasRunning) {
                 _uiState.update { it.copy(selectedLocation = newLocation) }
-                val intent = Intent(context, WorkTimerService::class.java).apply {
-                    action = WorkTimerService.ACTION_UPDATE
-                }
-                context.startForegroundService(intent)
-                updateQuickSettingsTile()
+                workSessionCoordinator.syncSystemState(
+                    isRunning = true,
+                    isPaused = false,
+                    runningBlockStartTime = block.startTime,
+                    isBusinessTrip = false,
+                    settings = _uiState.value.settings
+                )
             }
         }
     }
@@ -886,20 +829,16 @@ class HomeViewModel @Inject constructor(
                 block.copy(startTime = startTime, endTime = endTime, location = location, isDuration = isDuration)
             )
             if (wasRunning && !isNowRunning) {
-                breakWarningScheduler.cancelWarning()
-                stopWorkTimerService()
-                updateQuickSettingsTile()
-            } else if (!wasRunning && isNowRunning) {
-                val state = _uiState.value
-                if (state.settings.breakWarningEnabled) {
-                    breakWarningScheduler.scheduleWarning(startTime)
-                }
-                if (state.settings.workTimerNotificationEnabled) {
-                    startWorkTimerService()
-                }
-                updateQuickSettingsTile()
+                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
             } else if (isNowRunning) {
-                updateQuickSettingsTile()
+                val state = _uiState.value
+                workSessionCoordinator.syncSystemState(
+                    isRunning = true,
+                    isPaused = false,
+                    runningBlockStartTime = startTime,
+                    isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP || workDay?.dayType == DayType.BUSINESS_TRIP,
+                    settings = state.settings
+                )
             }
         }
     }
@@ -921,9 +860,7 @@ class HomeViewModel @Inject constructor(
                 workDayRepository.deleteWorkDay(workDay)
             }
             if (isRunning) {
-                breakWarningScheduler.cancelWarning()
-                stopWorkTimerService()
-                updateQuickSettingsTile()
+                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
             }
             _undoEvent.emit(UndoEvent("Block gelöscht") {
                 if (isLastBlock) {
@@ -934,13 +871,13 @@ class HomeViewModel @Inject constructor(
                 }
                 if (isRunning) {
                     val state = _uiState.value
-                    if (state.settings.breakWarningEnabled) {
-                        breakWarningScheduler.scheduleWarning(timeBlock.startTime)
-                    }
-                    if (state.settings.workTimerNotificationEnabled) {
-                        startWorkTimerService()
-                    }
-                    updateQuickSettingsTile()
+                    workSessionCoordinator.syncSystemState(
+                        isRunning = true,
+                        isPaused = false,
+                        runningBlockStartTime = timeBlock.startTime,
+                        isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP,
+                        settings = state.settings
+                    )
                 }
             })
         }
@@ -948,7 +885,9 @@ class HomeViewModel @Inject constructor(
 
     fun saveDayType(dayType: DayType) {
         val state = _uiState.value
-        if (dayType == DayType.SPECIAL_VACATION && isSpecialVacationBlocked(state.selectedDate, state.settings)) {
+        if (dayType == DayType.SPECIAL_VACATION &&
+            checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
+        ) {
             return
         }
         if (dayType == DayType.OVERTIME_DAY && state.isOvertimeDayBlocked) {
@@ -983,18 +922,14 @@ class HomeViewModel @Inject constructor(
                 }
             }
             if (state.isClockRunning) {
-                if (isBT) {
-                    breakWarningScheduler.cancelWarning()
-                } else if (state.settings.breakWarningEnabled) {
-                    val runningBlock = state.timeBlocks.find { it.endTime == null }
-                    if (runningBlock != null) {
-                        breakWarningScheduler.scheduleWarning(runningBlock.startTime)
-                    }
-                }
-                val intent = Intent(context, WorkTimerService::class.java).apply {
-                    action = WorkTimerService.ACTION_UPDATE
-                }
-                context.startForegroundService(intent)
+                val runningBlock = state.timeBlocks.find { it.endTime == null }
+                workSessionCoordinator.syncSystemState(
+                    isRunning = true,
+                    isPaused = false,
+                    runningBlockStartTime = runningBlock?.startTime,
+                    isBusinessTrip = isBT,
+                    settings = state.settings
+                )
             }
             _localDayTypeOverride.value = null
         }
@@ -1007,15 +942,13 @@ class HomeViewModel @Inject constructor(
             workDay.timeBlocks.forEach { workDayRepository.deleteTimeBlock(it) }
             workDayRepository.deleteWorkDay(workDay)
             if (wasRunning) {
-                breakWarningScheduler.cancelWarning()
-                stopWorkTimerService()
-                updateQuickSettingsTile()
+                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
             }
             _localDayTypeOverride.value = null
         }
     }
 
     fun refreshFlextimeData() {
-        _refreshTrigger.value = Unit
+        _refreshTrigger.update { it + 1 }
     }
 }

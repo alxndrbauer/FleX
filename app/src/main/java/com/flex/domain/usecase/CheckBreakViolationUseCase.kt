@@ -1,31 +1,36 @@
 package com.flex.domain.usecase
 
 import com.flex.domain.model.BreakCheckResult
+import com.flex.domain.model.BreakPolicy
 import com.flex.domain.model.BreakViolation
 import com.flex.domain.model.BreakViolationType
 import com.flex.domain.model.TimeBlock
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalTime
 import javax.inject.Inject
 
-class CheckBreakViolationUseCase @Inject constructor() {
+class CheckBreakViolationUseCase @Inject constructor(
+    private val clock: Clock
+) {
+    constructor() : this(Clock.systemDefaultZone())
 
     companion object {
-        const val MIN_QUALIFYING_BREAK_MINUTES = 15L
-        const val WORK_THRESHOLD_6H = 360L
-        const val WORK_THRESHOLD_9H = 540L
-        const val REQUIRED_BREAK_6H = 30L
-        const val REQUIRED_BREAK_9H = 45L
+        const val MIN_QUALIFYING_BREAK_MINUTES = BreakPolicy.MIN_QUALIFYING_BREAK_MINUTES
+        const val WORK_THRESHOLD_6H = BreakPolicy.THRESHOLD_6H_MINUTES
+        const val WORK_THRESHOLD_9H = BreakPolicy.THRESHOLD_9H_MINUTES
+        const val REQUIRED_BREAK_6H = BreakPolicy.BREAK_30_MINUTES
+        const val REQUIRED_BREAK_9H = BreakPolicy.BREAK_45_MINUTES
     }
 
     operator fun invoke(
         timeBlocks: List<TimeBlock>,
-        now: LocalTime = LocalTime.now()
+        now: LocalTime = LocalTime.now(clock)
     ): BreakCheckResult = invoke(timeBlocks, now, isBusinessTrip = false)
 
     operator fun invoke(
         timeBlocks: List<TimeBlock>,
-        now: LocalTime = LocalTime.now(),
+        now: LocalTime = LocalTime.now(clock),
         isBusinessTrip: Boolean
     ): BreakCheckResult {
         if (isBusinessTrip) {
@@ -82,13 +87,10 @@ class CheckBreakViolationUseCase @Inject constructor() {
         val totalGrossMinutes = resolved.sumOf {
             Duration.between(it.startTime, it.endTime!!).toMinutes()
         }
-        var qualifyingBreakMinutes = 0L
-        for (i in 0 until resolved.size - 1) {
-            val gap = Duration.between(resolved[i].endTime!!, resolved[i + 1].startTime).toMinutes()
-            if (gap >= MIN_QUALIFYING_BREAK_MINUTES) {
-                qualifyingBreakMinutes += gap
-            }
-        }
+        val qualifyingBreakMinutes = BreakPolicy.calculateGapMinutes(
+            sortedBlocks = resolved,
+            minGapMinutes = MIN_QUALIFYING_BREAK_MINUTES
+        )
 
         // Rule 2: total work >= 6h → need >= 30 min qualifying break
         // Rule 3: total work > 9h → need >= 45 min qualifying break (supersedes Rule 2)

@@ -21,7 +21,6 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -46,7 +45,6 @@ class EndToEndWorkflowTest {
     private lateinit var calculateDayWorkTimeUseCase: CalculateDayWorkTimeUseCase
     private lateinit var calculateFlextimeUseCase: CalculateFlextimeUseCase
     private lateinit var calculateQuotaUseCase: CalculateQuotaUseCase
-    private lateinit var saveWorkDayUseCase: SaveWorkDayUseCase
 
     @Before
     fun setup() {
@@ -67,7 +65,6 @@ class EndToEndWorkflowTest {
         calculateDayWorkTimeUseCase = CalculateDayWorkTimeUseCase()
         calculateFlextimeUseCase = CalculateFlextimeUseCase(calculateDayWorkTimeUseCase)
         calculateQuotaUseCase = CalculateQuotaUseCase(calculateDayWorkTimeUseCase)
-        saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
     }
 
     @After
@@ -116,7 +113,7 @@ class EndToEndWorkflowTest {
             )
         )
 
-        val workDayId = saveWorkDayUseCase(workDay)
+        val workDayId = workDayRepository.saveWorkDay(workDay)
 
         // Save time blocks
         workDay.timeBlocks.forEach { block ->
@@ -183,7 +180,7 @@ class EndToEndWorkflowTest {
             )
         )
 
-        val workDayId = saveWorkDayUseCase(workDay)
+        val workDayId = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { block ->
             workDayRepository.saveTimeBlock(block.copy(workDayId = workDayId))
         }
@@ -231,7 +228,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0), isDuration = true)
             )
         )
-        val id1 = saveWorkDayUseCase(workDay1)
+        val id1 = workDayRepository.saveWorkDay(workDay1)
         workDay1.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id1)) }
 
         // Day 2: VACATION (neutral)
@@ -242,7 +239,7 @@ class EndToEndWorkflowTest {
             isPlanned = false,
             timeBlocks = emptyList()
         )
-        saveWorkDayUseCase(workDay2)
+        workDayRepository.saveWorkDay(workDay2)
 
         // Day 3: SATURDAY_BONUS with 2h
         val workDay3 = WorkDay(
@@ -254,7 +251,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), isDuration = true)
             )
         )
-        val id3 = saveWorkDayUseCase(workDay3)
+        val id3 = workDayRepository.saveWorkDay(workDay3)
         workDay3.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id3)) }
 
         // Day 4: FLEX_DAY (takes a day from flextime)
@@ -265,7 +262,7 @@ class EndToEndWorkflowTest {
             isPlanned = false,
             timeBlocks = emptyList()
         )
-        saveWorkDayUseCase(workDay4)
+        workDayRepository.saveWorkDay(workDay4)
 
         // Retrieve all days
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
@@ -316,7 +313,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0), isDuration = true)
             )
         )
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id)) }
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
@@ -412,7 +409,7 @@ class EndToEndWorkflowTest {
         )
 
         days.forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }
@@ -456,7 +453,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(8, 0), endTime = null, isDuration = false)
             )
         )
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id)) }
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
@@ -483,7 +480,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(12, 45), endTime = LocalTime.of(17, 15), isDuration = false)
             )
         )
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id)) }
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
@@ -516,7 +513,7 @@ class EndToEndWorkflowTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(7, 0), endTime = LocalTime.of(19, 0), isDuration = true)
             )
         )
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id)) }
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
@@ -574,7 +571,7 @@ class EndToEndWorkflowTest {
         )
 
         days.forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }

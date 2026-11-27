@@ -20,8 +20,10 @@ import com.flex.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Year
 import java.time.YearMonth
 import javax.inject.Singleton
 
@@ -31,12 +33,13 @@ class SettingsRepositoryImpl(
     private val quotaRuleDao: QuotaRuleDao,
     private val workTimeRuleDao: WorkTimeRuleDao,
     private val yearClosingDao: YearClosingDao? = null,
-    private val database: FlexDatabase? = null
+    private val database: FlexDatabase? = null,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) : SettingsRepository {
 
     override fun getSettings(): Flow<Settings> {
         return settingsDao.getSettings().map { entity ->
-            entity?.toDomain() ?: Settings()
+            entity?.toDomain() ?: Settings(settingsYear = Year.now(clock).value)
         }
     }
 

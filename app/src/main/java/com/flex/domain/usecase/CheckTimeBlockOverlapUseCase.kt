@@ -1,6 +1,7 @@
 package com.flex.domain.usecase
 
 import com.flex.domain.model.TimeBlock
+import java.time.Clock
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -9,13 +10,16 @@ data class OverlappingBlockPair(
     val second: TimeBlock
 )
 
-class CheckTimeBlockOverlapUseCase @Inject constructor() {
+class CheckTimeBlockOverlapUseCase @Inject constructor(
+    private val clock: Clock
+) {
+    constructor() : this(Clock.systemDefaultZone())
 
-    operator fun invoke(blocks: List<TimeBlock>, now: LocalTime = LocalTime.now()): Boolean {
+    operator fun invoke(blocks: List<TimeBlock>, now: LocalTime = LocalTime.now(clock)): Boolean {
         return findOverlaps(blocks, now).isNotEmpty()
     }
 
-    fun findOverlaps(blocks: List<TimeBlock>, now: LocalTime = LocalTime.now()): List<OverlappingBlockPair> {
+    fun findOverlaps(blocks: List<TimeBlock>, now: LocalTime = LocalTime.now(clock)): List<OverlappingBlockPair> {
         val regularBlocks = blocks
             .filter { !it.isDuration }
             .filter { (it.endTime ?: now) > it.startTime }
@@ -43,7 +47,7 @@ class CheckTimeBlockOverlapUseCase @Inject constructor() {
         end: LocalTime?,
         existingBlocks: List<TimeBlock>,
         excludeBlockId: Long? = null,
-        now: LocalTime = LocalTime.now()
+        now: LocalTime = LocalTime.now(clock)
     ): TimeBlock? {
         val effectiveEnd = end ?: now
         if (start >= effectiveEnd) return null

@@ -19,7 +19,6 @@ hiltNavigation = "1.4.0"
 hiltWork = "1.4.0"
 workManager = "2.12.0"
 gson = "2.15.0"
-desugar = "2.1.5"
 vico = "3.3.1"
 documentfile = "1.1.0"
 espresso = "3.7.0"
@@ -33,6 +32,7 @@ kotest = "6.2.7"
 mockk = "1.14.12"
 turbine = "1.2.1"
 glance = "1.1.1"
+detekt = "2.0.0-alpha.6"
 
 [libraries]
 # Core
@@ -89,9 +89,6 @@ gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 # DocumentFile
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 
-# Desugaring
-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
-
 # Unit Testing
 junit-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api", version.ref = "junit5" }
 junit-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junit5" }
@@ -123,3 +120,4 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

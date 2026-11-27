@@ -18,7 +18,6 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import androidx.lifecycle.viewModelScope
 import com.flex.testing.bddScenario
 import com.flex.ui.yearchange.YearChangeViewModel
@@ -40,7 +39,6 @@ class YearChangeE2EBddTest {
     private lateinit var settingsRepository: SettingsRepositoryImpl
     private lateinit var calculateDayWorkTimeUseCase: CalculateDayWorkTimeUseCase
     private lateinit var calculateFlextimeUseCase: CalculateFlextimeUseCase
-    private lateinit var saveWorkDayUseCase: SaveWorkDayUseCase
     private lateinit var getSettingsUseCase: GetSettingsUseCase
     private var viewModel: YearChangeViewModel? = null
 
@@ -54,7 +52,6 @@ class YearChangeE2EBddTest {
 
         calculateDayWorkTimeUseCase = CalculateDayWorkTimeUseCase()
         calculateFlextimeUseCase = CalculateFlextimeUseCase(calculateDayWorkTimeUseCase)
-        saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
         getSettingsUseCase = GetSettingsUseCase(settingsRepository)
     }
 
@@ -90,7 +87,7 @@ class YearChangeE2EBddTest {
                         location = WorkLocation.HOME_OFFICE,
                         isPlanned = false
                     )
-                    saveWorkDayUseCase(vacationDay)
+                    workDayRepository.saveWorkDay(vacationDay)
                 }
 
                 // Ein Arbeitstag mit Überstunden (9h gearbeitet = 510 Netto min, Soll 426 -> +84 min Gleitzeit)
@@ -103,7 +100,7 @@ class YearChangeE2EBddTest {
                         TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 30), location = WorkLocation.OFFICE)
                     )
                 )
-                val dayId = saveWorkDayUseCase(overtimeDay)
+                val dayId = workDayRepository.saveWorkDay(overtimeDay)
                 overtimeDay.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = dayId)) }
             }
 

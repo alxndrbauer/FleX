@@ -61,7 +61,8 @@ fun AnalyticsScreen(
         item {
             TimeRangeSelector(
                 selectedRange = state.timeRange,
-                onRangeChanged = viewModel::setTimeRange
+                onRangeChanged = viewModel::setTimeRange,
+                today = state.today
             )
         }
 

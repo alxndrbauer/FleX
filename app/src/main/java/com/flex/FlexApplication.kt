@@ -10,6 +10,7 @@ import com.flex.data.local.AppIconPreferences
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -36,7 +37,7 @@ class FlexApplication : Application(), Configuration.Provider {
         AppIconPreferences.fixOnStartup(this)
         super.onCreate()
         observeDataChanges()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 // Restore WiFi and re-register the office geofence, synthesizing ENTER only if
                 // no clocked block exists yet today.
@@ -58,7 +59,7 @@ class FlexApplication : Application(), Configuration.Provider {
     }
 
     private fun observeDataChanges() {
-        CoroutineScope(Dispatchers.Default).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             dataChangeEventBus.events.collect {
                 com.flex.widget.FlexWidgetUpdater.updateAll(this@FlexApplication)
             }

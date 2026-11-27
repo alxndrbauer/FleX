@@ -62,6 +62,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.flex.ui.components.StatusPill
+import com.flex.ui.theme.HomeOfficeColor
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -402,29 +404,10 @@ private fun WifiStatusPill(
     activeText: String = "Aktiv",
     inactiveText: String = "Inaktiv"
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (isActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+    StatusPill(
+        label = if (isActive) activeText else inactiveText,
+        dotColor = if (isActive) HomeOfficeColor else MaterialTheme.colorScheme.outline,
+        containerColor = if (isActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (isActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        color = if (isActive) Color(0xFF34A853) else MaterialTheme.colorScheme.outline,
-                        shape = CircleShape
-                    )
-            )
-            Text(
-                text = if (isActive) activeText else inactiveText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
+    )
 }

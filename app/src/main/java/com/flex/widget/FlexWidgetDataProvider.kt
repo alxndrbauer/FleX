@@ -171,7 +171,8 @@ class FlexWidgetDataProvider @Inject constructor(
             targetOfficeDays = targetOfficeDays,
             isQuotaMet = quotaStatus?.quotaMet ?: false,
             projectedEndTime = prognosis?.projectedEndTime,
-            breakMinutesToday = breakMinutesToday
+            breakMinutesToday = breakMinutesToday,
+            today = today
         )
     }
 }

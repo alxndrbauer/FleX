@@ -82,13 +82,8 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
         val mockGlanceId = mockk<GlanceId>(relaxed = true)
         val entryPoint = mockk<FlexWidgetEntryPoint>(relaxed = true)
         val dataProvider = mockk<FlexWidgetDataProvider>(relaxed = true)
-        val clockInUseCase = mockk<ClockInUseCase>(relaxed = true)
-        val autoClockOutUseCase = mockk<AutoClockOutUseCase>(relaxed = true)
-        val pauseWorkUseCase = mockk<PauseWorkUseCase>(relaxed = true)
-        val switchLocationUseCase = mockk<SwitchLocationUseCase>(relaxed = true)
-        val settingsRepo = mockk<SettingsRepository>(relaxed = true)
+        val coordinator = mockk<com.flex.automation.WorkSessionCoordinator>(relaxed = true)
         val pausePrefs = mockk<PausePreferences>(relaxed = true)
-        val eventBus = mockk<DataChangeEventBus>(relaxed = true)
 
         mockkStatic(EntryPointAccessors::class)
         every {
@@ -96,14 +91,8 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
         } returns entryPoint
 
         every { entryPoint.flexWidgetDataProvider() } returns dataProvider
-        every { entryPoint.clockInUseCase() } returns clockInUseCase
-        every { entryPoint.autoClockOutUseCase() } returns autoClockOutUseCase
-        every { entryPoint.pauseWorkUseCase() } returns pauseWorkUseCase
-        every { entryPoint.switchLocationUseCase() } returns switchLocationUseCase
-        every { entryPoint.settingsRepository() } returns settingsRepo
+        every { entryPoint.workSessionCoordinator() } returns coordinator
         every { entryPoint.pausePreferences() } returns pausePrefs
-        every { entryPoint.dataChangeEventBus() } returns eventBus
-        every { settingsRepo.getSettings() } returns flowOf(Settings(workTimerNotificationEnabled = false))
 
         When("QuickLocationAction bei ausgestempeltem Zustand aufgerufen wird") {
             coEvery { dataProvider.getWidgetState() } returns WidgetState(
@@ -114,14 +103,14 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
                 targetMinutesToday = 480,
                 flextimeBalanceMinutes = 0
             )
-            coEvery { clockInUseCase.invoke(WorkLocation.HOME_OFFICE) } returns true
+            coEvery { coordinator.clockIn(WorkLocation.HOME_OFFICE) } returns true
 
             val paramKey = ActionParameters.Key<String>(QuickLocationAction.KEY_LOCATION)
             val params = actionParametersOf(paramKey to WorkLocation.HOME_OFFICE.name)
             QuickLocationAction().onAction(mockContext, mockGlanceId, params)
 
-            Then("wird clockInUseCase mit der Ziel-Location aufgerufen") {
-                coVerify { clockInUseCase.invoke(WorkLocation.HOME_OFFICE) }
+            Then("wird clockIn mit der Ziel-Location aufgerufen") {
+                coVerify { coordinator.clockIn(WorkLocation.HOME_OFFICE) }
             }
         }
 
@@ -134,14 +123,14 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
                 targetMinutesToday = 480,
                 flextimeBalanceMinutes = 0
             )
-            coEvery { switchLocationUseCase.invoke(WorkLocation.HOME_OFFICE) } returns true
+            coEvery { coordinator.switchLocation(WorkLocation.HOME_OFFICE) } returns true
 
             val paramKey = ActionParameters.Key<String>(QuickLocationAction.KEY_LOCATION)
             val params = actionParametersOf(paramKey to WorkLocation.HOME_OFFICE.name)
             QuickLocationAction().onAction(mockContext, mockGlanceId, params)
 
-            Then("wird switchLocationUseCase mit HOME_OFFICE aufgerufen") {
-                coVerify { switchLocationUseCase.invoke(WorkLocation.HOME_OFFICE) }
+            Then("wird switchLocation mit HOME_OFFICE aufgerufen") {
+                coVerify { coordinator.switchLocation(WorkLocation.HOME_OFFICE) }
             }
         }
 
@@ -159,36 +148,36 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
             val params = actionParametersOf(paramKey to WorkLocation.OFFICE.name)
             QuickLocationAction().onAction(mockContext, mockGlanceId, params)
 
-            Then("ist es ein No-Op (kein erneuter Aufruf von switchLocationUseCase oder clockInUseCase)") {
-                coVerify(exactly = 0) { switchLocationUseCase.invoke(WorkLocation.OFFICE) }
+            Then("ist es ein No-Op (kein erneuter Aufruf von switchLocation oder clockIn)") {
+                coVerify(exactly = 0) { coordinator.switchLocation(WorkLocation.OFFICE) }
             }
         }
 
         When("PauseAction während der Arbeitszeit aufgerufen wird") {
             every { pausePrefs.isPaused } returns false
-            coEvery { pauseWorkUseCase.invoke() } returns true
+            coEvery { coordinator.pause() } returns true
 
             PauseAction().onAction(mockContext, mockGlanceId, actionParametersOf())
 
-            Then("wird pauseWorkUseCase aufgerufen") {
-                coVerify { pauseWorkUseCase.invoke() }
+            Then("wird pause aufgerufen") {
+                coVerify { coordinator.pause() }
             }
         }
 
         When("PauseAction während einer Pause aufgerufen wird") {
             every { pausePrefs.isPaused } returns true
-            coEvery { clockInUseCase.invoke() } returns true
+            coEvery { coordinator.resume() } returns true
 
             PauseAction().onAction(mockContext, mockGlanceId, actionParametersOf())
 
-            Then("wird clockInUseCase zum Fortsetzen aufgerufen") {
-                coVerify { clockInUseCase.invoke() }
+            Then("wird resume zum Fortsetzen aufgerufen") {
+                coVerify { coordinator.resume() }
             }
         }
 
         When("PauseAction im ausgestempelten Zustand aufgerufen wird") {
             every { pausePrefs.isPaused } returns false
-            coEvery { pauseWorkUseCase.invoke() } returns false
+            coEvery { coordinator.pause() } returns false
 
             PauseAction().onAction(mockContext, mockGlanceId, actionParametersOf())
 
@@ -209,8 +198,8 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
 
             ClockOutAction().onAction(mockContext, mockGlanceId, actionParametersOf())
 
-            Then("ist es ein No-Op und autoClockOutUseCase wird nicht aufgerufen") {
-                coVerify(exactly = 0) { autoClockOutUseCase.invoke() }
+            Then("ist es ein No-Op und clockOut wird nicht aufgerufen") {
+                coVerify(exactly = 0) { coordinator.clockOut() }
             }
         }
 
@@ -223,12 +212,12 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
                 targetMinutesToday = 480,
                 flextimeBalanceMinutes = 0
             )
-            coEvery { autoClockOutUseCase.invoke() } returns true
+            coEvery { coordinator.clockOut() } returns true
 
             ClockOutAction().onAction(mockContext, mockGlanceId, actionParametersOf())
 
-            Then("wird autoClockOutUseCase ausgeführt") {
-                coVerify { autoClockOutUseCase.invoke() }
+            Then("wird clockOut ausgeführt") {
+                coVerify { coordinator.clockOut() }
             }
         }
     }

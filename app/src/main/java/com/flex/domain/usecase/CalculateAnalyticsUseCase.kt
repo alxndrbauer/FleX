@@ -8,17 +8,10 @@ import com.flex.domain.model.TimeRange
 import com.flex.domain.model.TimeSeriesPoint
 import com.flex.domain.model.WeeklyWorkHours
 import com.flex.domain.model.WorkDay
-import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.DEFAULT_WORK_DAYS
-import com.flex.domain.model.getRuleForDate
-import com.flex.domain.model.hasDailyWorkTarget
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.IsoFields
 import javax.inject.Inject
-import kotlin.math.roundToLong
 
 class CalculateAnalyticsUseCase @Inject constructor(
     private val calculateDayWorkTime: CalculateDayWorkTimeUseCase,
@@ -26,7 +19,11 @@ class CalculateAnalyticsUseCase @Inject constructor(
 ) {
 
     private fun dayWorkTime(day: WorkDay) =
-        calculateDayWorkTime(day.timeBlocks, isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP)
+        if (day.dayType == DayType.BUSINESS_TRIP) {
+            calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true)
+        } else {
+            calculateDayWorkTime(day.timeBlocks)
+        }
 
     operator fun invoke(
         workDays: List<WorkDay>,
@@ -58,43 +55,62 @@ class CalculateAnalyticsUseCase @Inject constructor(
         val initialFlextime = priorBalance?.totalMinutes ?: settings.initialFlextimeMinutes.toLong()
         val initialOvertime = priorBalance?.overtimeMinutes ?: settings.initialOvertimeMinutes.toLong()
 
+        val (flextimeSeries, overtimeSeries) = calculateFlextimeAndOvertimeSeries(
+            workDays = actualWorkDays,
+            settings = settings,
+            timeRange = timeRange,
+            workTimeRules = workTimeRules,
+            initialFlextime = initialFlextime,
+            initialOvertime = initialOvertime
+        )
+
         return AnalyticsData(
-            flextimeSeries = calculateFlextimeSeries(actualWorkDays, settings, timeRange, workTimeRules, initialFlextime, initialOvertime),
-            overtimeSeries = calculateOvertimeSeries(actualWorkDays, settings, timeRange, workTimeRules, initialOvertime),
+            flextimeSeries = flextimeSeries,
+            overtimeSeries = overtimeSeries,
             weeklyHours = calculateWeeklyHours(actualWorkDays),
             monthlyHours = calculateMonthlyHours(actualWorkDays, timeRange),
             locationDistribution = calculateLocationDistribution(actualWorkDays)
         )
     }
 
-    private fun getDailyTarget(date: LocalDate, settings: Settings, workTimeRules: List<WorkTimeRule>): Int {
-        return workTimeRules.getRuleForDate(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-    }
-
-    private fun calculateFlextimeSeries(
+    private fun calculateFlextimeAndOvertimeSeries(
         workDays: List<WorkDay>,
         settings: Settings,
         timeRange: TimeRange,
         workTimeRules: List<WorkTimeRule>,
         initialFlextime: Long,
         initialOvertime: Long
-    ): List<TimeSeriesPoint> {
+    ): Pair<List<TimeSeriesPoint>, List<TimeSeriesPoint>> {
         return when (timeRange) {
             is TimeRange.Month -> {
                 val sortedDays = workDays.sortedBy { it.date }
                 var cumulativeFlextime = initialFlextime
                 var cumulativeOvertime = initialOvertime
-                sortedDays.map { day ->
-                    cumulativeFlextime += calculateDayFlextime(day, settings, workTimeRules, cumulativeOvertime)
-                    cumulativeOvertime += calculateDayOvertime(day, settings, workTimeRules, cumulativeOvertime)
-                    TimeSeriesPoint(day.date, cumulativeFlextime)
+                val flexSeries = ArrayList<TimeSeriesPoint>(sortedDays.size)
+                val overtimeSeries = ArrayList<TimeSeriesPoint>(sortedDays.size)
+                for (day in sortedDays) {
+                    val delta = CalculateFlextimeUseCase.calculateDayDelta(
+                        day = day,
+                        settings = settings,
+                        availableOvertimeBefore = cumulativeOvertime,
+                        workTimeRules = workTimeRules
+                    ) { blocks, isBusinessTrip ->
+                        if (isBusinessTrip) calculateDayWorkTime(blocks, isBusinessTrip = true)
+                        else calculateDayWorkTime(blocks)
+                    }
+                    cumulativeFlextime += delta.flextimeDeltaMinutes
+                    cumulativeOvertime += delta.overtimeDeltaMinutes
+                    flexSeries.add(TimeSeriesPoint(day.date, cumulativeFlextime))
+                    overtimeSeries.add(TimeSeriesPoint(day.date, cumulativeOvertime))
                 }
+                flexSeries to overtimeSeries
             }
             else -> {
                 val monthlyGroups = workDays.groupBy { YearMonth.from(it.date) }.toSortedMap()
                 var cumulativeFlextime = initialFlextime
                 var cumulativeOvertime = initialOvertime
-                val series = mutableListOf<TimeSeriesPoint>()
+                val flexSeries = ArrayList<TimeSeriesPoint>(monthlyGroups.size)
+                val overtimeSeries = ArrayList<TimeSeriesPoint>(monthlyGroups.size)
                 for ((yearMonth, daysInMonth) in monthlyGroups) {
                     val balance = calculateFlextimeUseCase(
                         daysInMonth,
@@ -104,96 +120,12 @@ class CalculateAnalyticsUseCase @Inject constructor(
                     )
                     cumulativeFlextime += balance.earnedMinutes
                     cumulativeOvertime += balance.earnedOvertimeMinutes
-                    series.add(TimeSeriesPoint(yearMonth.atDay(1), cumulativeFlextime))
+                    val pointDate = yearMonth.atDay(1)
+                    flexSeries.add(TimeSeriesPoint(pointDate, cumulativeFlextime))
+                    overtimeSeries.add(TimeSeriesPoint(pointDate, cumulativeOvertime))
                 }
-                series
+                flexSeries to overtimeSeries
             }
-        }
-    }
-
-    private fun calculateOvertimeSeries(
-        workDays: List<WorkDay>,
-        settings: Settings,
-        timeRange: TimeRange,
-        workTimeRules: List<WorkTimeRule>,
-        initialOvertime: Long
-    ): List<TimeSeriesPoint> {
-        return when (timeRange) {
-            is TimeRange.Month -> {
-                val sortedDays = workDays.sortedBy { it.date }
-                var cumulativeOvertime = initialOvertime
-                sortedDays.map { day ->
-                    cumulativeOvertime += calculateDayOvertime(day, settings, workTimeRules, cumulativeOvertime)
-                    TimeSeriesPoint(day.date, cumulativeOvertime)
-                }
-            }
-            else -> {
-                val monthlyGroups = workDays.groupBy { YearMonth.from(it.date) }.toSortedMap()
-                var cumulativeOvertime = initialOvertime
-                val series = mutableListOf<TimeSeriesPoint>()
-                for ((yearMonth, daysInMonth) in monthlyGroups) {
-                    val balance = calculateFlextimeUseCase(
-                        daysInMonth,
-                        settings.copy(initialOvertimeMinutes = cumulativeOvertime.toInt()),
-                        yearMonth,
-                        workTimeRules
-                    )
-                    cumulativeOvertime += balance.earnedOvertimeMinutes
-                    series.add(TimeSeriesPoint(yearMonth.atDay(1), cumulativeOvertime))
-                }
-                series
-            }
-        }
-    }
-
-    private fun calculateDayFlextime(
-        day: WorkDay,
-        settings: Settings,
-        workTimeRules: List<WorkTimeRule>,
-        overtimeBefore: Long
-    ): Long {
-        val dailyTarget = getDailyTarget(day.date, settings, workTimeRules)
-        return when (day.dayType) {
-            DayType.WORK, DayType.BUSINESS_TRIP -> {
-                val result = dayWorkTime(day)
-                val ruleForDate = workTimeRules.getRuleForDate(day.date)
-                val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-                val isNonWorkingDay = day.date.dayOfWeek !in activeWorkDays
-                if (isNonWorkingDay) result.netMinutes else result.netMinutes - dailyTarget
-            }
-            DayType.SATURDAY_BONUS -> calculateDayWorkTime(day.timeBlocks).netMinutes
-            DayType.FLEX_DAY -> -dailyTarget.toLong()
-            DayType.OVERTIME_DAY -> {
-                val ruleForDate = workTimeRules.getRuleForDate(day.date)
-                if (hasDailyWorkTarget(day.date, settings.dailyWorkMinutes, ruleForDate)) {
-                    val covered = CalculateFlextimeUseCase.overtimeCoverage(dailyTarget, overtimeBefore)
-                    -(dailyTarget.toLong() - covered)
-                } else {
-                    0L
-                }
-            }
-            DayType.VACATION, DayType.SPECIAL_VACATION, DayType.SICK_DAY -> 0L
-        }
-    }
-
-    private fun calculateDayOvertime(
-        day: WorkDay,
-        settings: Settings,
-        workTimeRules: List<WorkTimeRule>,
-        overtimeBefore: Long
-    ): Long {
-        val dailyTarget = getDailyTarget(day.date, settings, workTimeRules)
-        return when (day.dayType) {
-            DayType.SATURDAY_BONUS -> (calculateDayWorkTime(day.timeBlocks).netMinutes * 0.5).roundToLong()
-            DayType.OVERTIME_DAY -> {
-                val ruleForDate = workTimeRules.getRuleForDate(day.date)
-                if (hasDailyWorkTarget(day.date, settings.dailyWorkMinutes, ruleForDate)) {
-                    -CalculateFlextimeUseCase.overtimeCoverage(dailyTarget, overtimeBefore)
-                } else {
-                    0L
-                }
-            }
-            else -> 0L
         }
     }
 
@@ -211,31 +143,10 @@ class CalculateAnalyticsUseCase @Inject constructor(
             var homeOfficeMinutes = 0L
 
             for (day in daysInWeek) {
-                val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
-                val adjustedBlocks = if (isBusinessTrip) {
-                    day.timeBlocks.sortedBy { it.startTime }
-                } else {
-                    CalculateDayWorkTimeUseCase.adjustTimeBlocks(day.timeBlocks)
-                }
-                val result = dayWorkTime(day)
-                totalMinutes += result.netMinutes
-                val totalGross = result.grossMinutes
-                if (totalGross == 0L) continue
-
-                var dayOfficeGross = 0L
-                var dayHomeOfficeGross = 0L
-                for (block in adjustedBlocks) {
-                    val blockEnd = block.endTime ?: continue
-                    val blockMinutes = java.time.Duration.between(block.startTime, blockEnd).toMinutes()
-                    if (blockMinutes <= 0) continue
-                    if (block.location == WorkLocation.OFFICE || isBusinessTrip) {
-                        dayOfficeGross += blockMinutes
-                    } else {
-                        dayHomeOfficeGross += blockMinutes
-                    }
-                }
-                officeMinutes += dayOfficeGross * result.netMinutes / totalGross
-                homeOfficeMinutes += dayHomeOfficeGross * result.netMinutes / totalGross
+                val split = CalculateDayWorkTimeUseCase.splitLocationMinutes(day, dayWorkTime(day))
+                totalMinutes += split.totalNetMinutes
+                officeMinutes += split.officeNetMinutes
+                homeOfficeMinutes += split.homeOfficeNetMinutes
             }
 
             WeeklyWorkHours(
@@ -294,30 +205,9 @@ class CalculateAnalyticsUseCase @Inject constructor(
         var homeOfficeMinutes = 0L
 
         for (day in workDays) {
-            val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
-            val adjustedBlocks = if (isBusinessTrip) {
-                day.timeBlocks.sortedBy { it.startTime }
-            } else {
-                CalculateDayWorkTimeUseCase.adjustTimeBlocks(day.timeBlocks)
-            }
-            val result = dayWorkTime(day)
-            val totalGross = result.grossMinutes
-            if (totalGross == 0L) continue
-
-            var dayOfficeGross = 0L
-            var dayHomeOfficeGross = 0L
-            for (block in adjustedBlocks) {
-                val blockEnd = block.endTime ?: continue
-                val blockMinutes = java.time.Duration.between(block.startTime, blockEnd).toMinutes()
-                if (blockMinutes <= 0) continue
-                if (block.location == WorkLocation.OFFICE || isBusinessTrip) {
-                    dayOfficeGross += blockMinutes
-                } else {
-                    dayHomeOfficeGross += blockMinutes
-                }
-            }
-            officeMinutes += dayOfficeGross * result.netMinutes / totalGross
-            homeOfficeMinutes += dayHomeOfficeGross * result.netMinutes / totalGross
+            val split = CalculateDayWorkTimeUseCase.splitLocationMinutes(day, dayWorkTime(day))
+            officeMinutes += split.officeNetMinutes
+            homeOfficeMinutes += split.homeOfficeNetMinutes
         }
 
         return LocationDistribution(

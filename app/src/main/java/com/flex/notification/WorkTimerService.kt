@@ -1,42 +1,42 @@
 package com.flex.notification
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
-import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.IBinder
-import androidx.annotation.RequiresApi
-import androidx.core.app.NotificationCompat
-import com.flex.MainActivity
-import com.flex.R
+import android.service.quicksettings.TileService
+import android.util.Log
+import com.flex.data.local.PausePreferences
 import com.flex.domain.model.DayType
-import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.ProjectedEndTime
+import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.getDailyWorkTargetMinutes
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateProjectedEndTimeUseCase
+import com.flex.tile.QuickSettingsTileService
+import com.flex.widget.FlexWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import com.flex.data.local.PausePreferences
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -47,34 +47,23 @@ class WorkTimerService : Service() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var pausePreferences: PausePreferences
     @Inject lateinit var calculateProjectedEndTime: CalculateProjectedEndTimeUseCase
+    @Inject lateinit var notificationBuilder: WorkTimerNotificationBuilder
+    @Inject lateinit var clock: Clock
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     companion object {
         const val NOTIF_ID = 2002
-        private const val CHANNEL_ID = "work_timer_channel"
-        private const val BREAK_THRESHOLD_MINUTES = 360 // 6h
         const val ACTION_UPDATE = "com.flex.ACTION_UPDATE_WORK_TIMER"
 
-        fun formatDuration(minutes: Long): String {
-            val h = minutes / 60
-            val m = minutes % 60
-            return if (h == 0L) "${m}min" else "${h}h ${m}min"
-        }
+        fun formatDuration(minutes: Long): String =
+            WorkTimerNotificationBuilder.formatDuration(minutes)
 
-        fun formatShortDuration(minutes: Long): String {
-            val h = minutes / 60
-            val m = minutes % 60
-            return if (h == 0L) "${m}m" else "${h}h ${m}m"
-        }
+        fun formatShortDuration(minutes: Long): String =
+            WorkTimerNotificationBuilder.formatShortDuration(minutes)
 
-        fun formatFlexDelta(deltaMinutes: Long): String {
-            val sign = if (deltaMinutes >= 0) "+" else "−"
-            val abs = kotlin.math.abs(deltaMinutes)
-            val h = abs / 60
-            val m = abs % 60
-            return if (h == 0L) "$sign${m}min" else "$sign${h}h ${m}min"
-        }
+        fun formatFlexDelta(deltaMinutes: Long): String =
+            WorkTimerNotificationBuilder.formatFlexDelta(deltaMinutes)
 
         fun buildNotificationContent(
             netMinutes: Long,
@@ -82,53 +71,33 @@ class WorkTimerService : Service() {
             locationLabel: String,
             isOvertime: Boolean,
             projectedEndTime: ProjectedEndTime? = null
-        ): String {
-            return if (isOvertime) {
-                "${formatDuration(netMinutes)} · $locationLabel"
-            } else {
-                val endPart = if (projectedEndTime != null && targetMinutes > 0 && netMinutes < targetMinutes) {
-                    " · Ende ${projectedEndTime.formatCompact()}"
-                } else {
-                    ""
-                }
-                "${formatDuration(netMinutes)} / ${formatDuration(targetMinutes)} · $locationLabel$endPart"
-            }
-        }
+        ): String = WorkTimerNotificationBuilder.buildNotificationContent(
+            netMinutes = netMinutes,
+            targetMinutes = targetMinutes,
+            locationLabel = locationLabel,
+            isOvertime = isOvertime,
+            projectedEndTime = projectedEndTime
+        )
     }
 
-    private var timerJob: kotlinx.coroutines.Job? = null
-    private val updateTrigger = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private var timerJob: Job? = null
+    private val updateTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        notificationBuilder.createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val isPaused = pausePreferences.isPaused
-        android.util.Log.d("WorkTimerService", "onStartCommand: action=${intent?.action}, isPaused=$isPaused, pauseStartTime=${pausePreferences.pauseStartTime}")
-        if (Build.VERSION.SDK_INT >= 36) {
-            val title = if (isPaused) "Pause läuft" else "Arbeitszeit läuft"
-            val text = if (isPaused) "Pause" else "0m"
-            val startTime = if (isPaused) pausePreferences.pauseStartTime else System.currentTimeMillis()
-            startForeground(NOTIF_ID, Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setColor(getColor(android.R.color.system_accent1_500))
-                .setShortCriticalText(text)
-                .setWhen(startTime)
-                .setUsesChronometer(true)
-                .setShowWhen(true)
-                .setOngoing(true)
-                .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                .build())
-        } else {
-            startForeground(NOTIF_ID, buildLegacyNotification(if (isPaused) "Pause läuft" else "Arbeitszeit läuft", if (isPaused) "In Pause" else "Starte...", null, 0, 0, null, null))
-        }
+        Log.d("WorkTimerService", "onStartCommand: action=${intent?.action}, isPaused=$isPaused, pauseStartTime=${pausePreferences.pauseStartTime}")
+        startForeground(
+            NOTIF_ID,
+            notificationBuilder.buildInitialForegroundNotification(isPaused, pausePreferences.pauseStartTime)
+        )
 
         if (intent?.action == ACTION_UPDATE && timerJob?.isActive == true) {
-            android.util.Log.d("WorkTimerService", "Handling ACTION_UPDATE: emitting updateTrigger")
+            Log.d("WorkTimerService", "Handling ACTION_UPDATE: emitting updateTrigger")
             updateTrigger.tryEmit(Unit)
             updateQuickSettingsTile()
             return START_STICKY
@@ -136,40 +105,49 @@ class WorkTimerService : Service() {
 
         timerJob?.cancel()
         timerJob = serviceScope.launch {
+            val currentDate = MutableStateFlow(LocalDate.now(clock))
             val tickerFlow = flow {
                 while (true) {
+                    val today = LocalDate.now(clock)
+                    if (currentDate.value != today) {
+                        currentDate.value = today
+                    }
                     emit(Unit)
                     delay(60_000L)
                 }
             }
+            @OptIn(ExperimentalCoroutinesApi::class)
+            val workDayFlow = currentDate.flatMapLatest { date ->
+                workDayRepository.getWorkDay(date)
+            }
             combine(
-                workDayRepository.getWorkDay(LocalDate.now()),
+                workDayFlow,
                 updateTrigger.onStart { emit(Unit) },
                 tickerFlow
             ) { workDay, _, _ -> workDay }
                 .collect { workDay ->
-                    val now = LocalTime.now()
+                    val now = LocalTime.now(clock)
                     val allBlocks = workDay?.timeBlocks ?: emptyList()
                     val runningBlock = allBlocks.find { it.endTime == null }
                     val currentPaused = pausePreferences.isPaused
-                    android.util.Log.d("WorkTimerService", "collect: runningBlock=$runningBlock, isPaused=$currentPaused, allBlocksCount=${allBlocks.size}")
+                    Log.d("WorkTimerService", "collect: runningBlock=$runningBlock, isPaused=$currentPaused, allBlocksCount=${allBlocks.size}")
 
                     if (runningBlock == null && !currentPaused) {
-                        android.util.Log.d("WorkTimerService", "STOPPING foreground service! runningBlock=null, isPaused=false")
+                        Log.d("WorkTimerService", "STOPPING foreground service! runningBlock=null, isPaused=false")
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         try {
                             getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
                         } catch (_: Exception) {}
                         stopSelf()
                         updateQuickSettingsTile()
-                        com.flex.widget.FlexWidgetUpdater.updateAll(this@WorkTimerService)
+                        FlexWidgetUpdater.updateAll(this@WorkTimerService)
                         timerJob?.cancel()
                         return@collect
                     }
 
                     val settings = settingsRepository.getSettings().first()
                     val workTimeRules = settingsRepository.getWorkTimeRules().first()
-                    val today = LocalDate.now()
+                    val today = LocalDate.now(clock)
                     val rule = settingsRepository.getWorkTimeRuleForDate(today, workTimeRules)
                     val targetMinutes = getDailyWorkTargetMinutes(
                         today,
@@ -210,8 +188,8 @@ class WorkTimerService : Service() {
                             calculateProjectedEndTime(
                                 workDay?.timeBlocks ?: emptyList(),
                                 targetMinutes.toInt(),
-                                LocalTime.now(),
-                                false
+                                LocalTime.now(clock),
+                                isBusinessTrip
                             )
                         } else {
                             null
@@ -251,32 +229,35 @@ class WorkTimerService : Service() {
                             progressMax = targetMinutes.toInt()
                         }
 
-                        val startEpoch = LocalDate.now()
-                            .atTime(runningBlock.startTime)
-                            .atZone(ZoneId.systemDefault())
-                            .toInstant()
-                            .toEpochMilli() + workTimeResult.breakMinutes * 60_000L
-
-                        if (Build.VERSION.SDK_INT >= 36) {
-                            buildProgressStyleNotification(title, content, subText, netMinutes, targetMinutes, isOvertime, runningBlock.startTime, workTimeResult.breakMinutes, runningBlock.location)
-                        } else {
-                            buildLegacyNotification(title, content, subText, progress, progressMax, runningBlock.location, startEpoch)
-                        }
+                        notificationBuilder.buildRunningNotification(
+                            title = title,
+                            content = content,
+                            subText = subText,
+                            netMinutes = netMinutes,
+                            targetMinutes = targetMinutes,
+                            isOvertime = isOvertime,
+                            runningBlockStart = runningBlock.startTime,
+                            breakMinutes = workTimeResult.breakMinutes,
+                            location = runningBlock.location,
+                            progress = progress,
+                            progressMax = progressMax
+                        )
                     } else {
                         // Running in Pause mode
                         val workTimeResult = calculateDayWorkTime(allBlocks)
                         val netMinutes = workTimeResult.netMinutes
                         val lastLocation = allBlocks.lastOrNull()?.location ?: workDay?.location ?: WorkLocation.OFFICE
 
-                        if (Build.VERSION.SDK_INT >= 36) {
-                            buildProgressStylePauseNotification(pausePreferences.pauseStartTime, netMinutes, targetMinutes, lastLocation)
-                        } else {
-                            buildLegacyPauseNotification(pausePreferences.pauseStartTime, netMinutes, targetMinutes, lastLocation)
-                        }
+                        notificationBuilder.buildPauseNotification(
+                            pauseStartTime = pausePreferences.pauseStartTime,
+                            netMinutes = netMinutes,
+                            targetMinutes = targetMinutes,
+                            location = lastLocation
+                        )
                     }
 
                     getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification)
-                    com.flex.widget.FlexWidgetUpdater.updateAll(this@WorkTimerService)
+                    FlexWidgetUpdater.updateAll(this@WorkTimerService)
                 }
         }
         updateQuickSettingsTile()
@@ -290,330 +271,19 @@ class WorkTimerService : Service() {
         } catch (_: Exception) {}
         serviceScope.cancel()
         updateQuickSettingsTile()
-        CoroutineScope(Dispatchers.Default).launch {
-            com.flex.widget.FlexWidgetUpdater.updateAll(this@WorkTimerService)
+        val appContext = applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            FlexWidgetUpdater.updateAll(appContext)
         }
         super.onDestroy()
     }
 
     private fun updateQuickSettingsTile() {
-        android.service.quicksettings.TileService.requestListeningState(
+        TileService.requestListeningState(
             this,
-            android.content.ComponentName(this, com.flex.tile.QuickSettingsTileService::class.java)
+            ComponentName(this, QuickSettingsTileService::class.java)
         )
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    // ── API 36+: ProgressStyle mit Etappen ──────────────────────────────────
-
-    @RequiresApi(36)
-    private fun buildProgressStyleNotification(
-        title: String,
-        content: String,
-        subText: String,
-        netMinutes: Long,
-        targetMinutes: Long,
-        isOvertime: Boolean,
-        runningBlockStart: LocalTime,
-        breakMinutes: Long,
-        location: WorkLocation
-    ): Notification {
-        // Offset setWhen by the deducted break so the chronometer shows net time, not gross time.
-        val startEpoch = LocalDate.now()
-            .atTime(runningBlockStart)
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli() + breakMinutes * 60_000L
-        val primaryColor = getColor(android.R.color.system_accent1_500)
-        val trackerIcon = Icon.createWithResource(this, R.drawable.ic_notification)
-            .setTint(primaryColor)
-
-        val progressStyle = Notification.ProgressStyle()
-            .setStyledByProgress(true)
-            .setProgress(netMinutes.toInt())
-            .setProgressTrackerIcon(trackerIcon)
-
-        // Segment 1: 0 → 6h (vor Pausenpflicht)
-        val seg1 = BREAK_THRESHOLD_MINUTES.coerceAtMost(targetMinutes.toInt())
-        progressStyle.addProgressSegment(Notification.ProgressStyle.Segment(seg1))
-
-        // Segment 2: 6h → Tagessoll
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((targetMinutes - BREAK_THRESHOLD_MINUTES).toInt())
-            )
-        }
-
-        // Segment 3: Überstunden (wächst dynamisch mit)
-        if (isOvertime) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((netMinutes - targetMinutes).toInt())
-            )
-        }
-
-        // Etappen-Markierung bei 6h
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(BREAK_THRESHOLD_MINUTES))
-        }
-
-        // Etappen-Markierung bei 9h (zweite Pausenschwelle)
-        if (netMinutes > 540) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(540))
-        }
-
-        // Etappen-Markierung bei Tagessoll
-        progressStyle.addProgressPoint(Notification.ProgressStyle.Point(targetMinutes.toInt()))
-
-        val targetLocation = if (location == WorkLocation.OFFICE) WorkLocation.HOME_OFFICE else WorkLocation.OFFICE
-        val switchLabel = if (targetLocation == WorkLocation.HOME_OFFICE) "Zu Home-Office" else "Zu Büro"
-
-        return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(primaryColor)
-            .setShortCriticalText(formatShortDuration(netMinutes))
-            .setContentTitle(title)
-            .setContentText(content)
-            .setSubText(subText)
-            .setWhen(startEpoch)
-            .setUsesChronometer(true)
-            .setShowWhen(true)
-            .setContentIntent(mainActivityIntent())
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                Notification.Action.Builder(null, switchLabel, switchLocationIntent(targetLocation)).build()
-            )
-            .addAction(
-                Notification.Action.Builder(null, "Pause", pauseIntent()).build()
-            )
-            .addAction(
-                Notification.Action.Builder(null, "Ausstempeln", clockOutIntent()).build()
-            )
-            .setStyle(progressStyle)
-            .build()
-    }
-
-    @RequiresApi(36)
-    private fun buildProgressStylePauseNotification(
-        pauseStartTime: Long,
-        netMinutes: Long,
-        targetMinutes: Long,
-        location: WorkLocation
-    ): Notification {
-        val primaryColor = getColor(android.R.color.system_accent1_500)
-        val trackerIcon = Icon.createWithResource(this, R.drawable.ic_notification)
-            .setTint(primaryColor)
-
-        val progressStyle = Notification.ProgressStyle()
-            .setStyledByProgress(true)
-            .setProgress(netMinutes.toInt())
-            .setProgressTrackerIcon(trackerIcon)
-
-        // Segment 1: 0 → 6h (vor Pausenpflicht)
-        val seg1 = BREAK_THRESHOLD_MINUTES.coerceAtMost(targetMinutes.toInt())
-        progressStyle.addProgressSegment(Notification.ProgressStyle.Segment(seg1))
-
-        // Segment 2: 6h → Tagessoll
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((targetMinutes - BREAK_THRESHOLD_MINUTES).toInt())
-            )
-        }
-
-        // Segment 3: Überstunden (wächst dynamisch mit)
-        if (netMinutes > targetMinutes) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((netMinutes - targetMinutes).toInt())
-            )
-        }
-
-        // Etappen-Markierung bei 6h
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(BREAK_THRESHOLD_MINUTES))
-        }
-
-        // Etappen-Markierung bei 9h (zweite Pausenschwelle)
-        if (netMinutes > 540) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(540))
-        }
-
-        // Etappen-Markierung bei Tagessoll
-        progressStyle.addProgressPoint(Notification.ProgressStyle.Point(targetMinutes.toInt()))
-
-        val locationLabel = when (location) {
-            WorkLocation.OFFICE -> "Büro"
-            WorkLocation.HOME_OFFICE -> "Home-Office"
-        }
-
-        val flexDelta = netMinutes - targetMinutes
-        val subText = "Flexzeit: ${formatFlexDelta(flexDelta)}"
-
-        return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(primaryColor)
-            .setShortCriticalText("Pause")
-            .setContentTitle("Pause läuft")
-            .setContentText("${formatDuration(netMinutes)} / ${formatDuration(targetMinutes)} · $locationLabel")
-            .setSubText(subText)
-            .setWhen(pauseStartTime)
-            .setUsesChronometer(true)
-            .setShowWhen(true)
-            .setContentIntent(mainActivityIntent())
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                Notification.Action.Builder(null, "Weiterarbeiten", resumeWorkIntent()).build()
-            )
-            .addAction(
-                Notification.Action.Builder(null, "Ausstempeln", clockOutIntent()).build()
-            )
-            .setStyle(progressStyle)
-            .build()
-    }
-
-    // ── API < 36: Standard NotificationCompat ───────────────────────────────
-
-    private fun buildLegacyNotification(
-        title: String,
-        content: String,
-        subText: String?,
-        progress: Int,
-        progressMax: Int,
-        location: WorkLocation?,
-        startEpoch: Long? = null
-    ) = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(title)
-        .setContentText(content)
-        .apply { if (subText != null) setSubText(subText) }
-        .setContentIntent(mainActivityIntent())
-        .setOngoing(true)
-        .setOnlyAlertOnce(true)
-        .setSilent(true)
-        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        .apply {
-            if (startEpoch != null) {
-                setWhen(startEpoch)
-                setUsesChronometer(true)
-                setShowWhen(true)
-            }
-            if (progressMax > 0) setProgress(progressMax, progress.coerceAtMost(progressMax), false)
-            if (location != null) {
-                val targetLocation = if (location == WorkLocation.OFFICE) WorkLocation.HOME_OFFICE else WorkLocation.OFFICE
-                val switchLabel = if (targetLocation == WorkLocation.HOME_OFFICE) "Zu Home-Office" else "Zu Büro"
-                addAction(0, switchLabel, switchLocationIntent(targetLocation))
-                addAction(0, "Pause", pauseIntent())
-            }
-        }
-        .addAction(0, "Ausstempeln", clockOutIntent())
-        .build()
-
-    private fun buildLegacyPauseNotification(
-        pauseStartTime: Long,
-        netMinutes: Long,
-        targetMinutes: Long,
-        location: WorkLocation
-    ): Notification {
-        val locationLabel = when (location) {
-            WorkLocation.OFFICE -> "Büro"
-            WorkLocation.HOME_OFFICE -> "Home-Office"
-        }
-        val flexDelta = netMinutes - targetMinutes
-        val subText = "Flexzeit: ${formatFlexDelta(flexDelta)}"
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Pause läuft")
-            .setContentText("${formatDuration(netMinutes)} / ${formatDuration(targetMinutes)} · $locationLabel")
-            .setSubText(subText)
-            .setContentIntent(mainActivityIntent())
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setWhen(pauseStartTime)
-            .setUsesChronometer(true)
-            .setShowWhen(true)
-            .apply {
-                if (targetMinutes > 0) {
-                    setProgress(targetMinutes.toInt(), netMinutes.coerceAtMost(targetMinutes).toInt(), false)
-                }
-            }
-            .addAction(0, "Weiterarbeiten", resumeWorkIntent())
-            .addAction(0, "Ausstempeln", clockOutIntent())
-            .build()
-    }
-
-    // ── Intents ─────────────────────────────────────────────────────────────
-
-    private fun switchLocationIntent(targetLocation: WorkLocation): PendingIntent {
-        val intent = Intent(this, SwitchLocationReceiver::class.java).apply {
-            action = SwitchLocationReceiver.ACTION_SWITCH_LOCATION
-            putExtra(SwitchLocationReceiver.EXTRA_TARGET_LOCATION, targetLocation.name)
-        }
-        return PendingIntent.getBroadcast(
-            this,
-            100 + targetLocation.ordinal,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun pauseIntent(): PendingIntent {
-        val intent = Intent(this, PauseReceiver::class.java).apply {
-            action = PauseReceiver.ACTION_PAUSE
-        }
-        return PendingIntent.getBroadcast(
-            this, 102, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun resumeWorkIntent(): PendingIntent {
-        val intent = Intent(this, ResumeWorkReceiver::class.java).apply {
-            action = ResumeWorkReceiver.ACTION_RESUME_WORK
-        }
-        return PendingIntent.getBroadcast(
-            this, 103, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Laufende Arbeitszeit",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Zeigt die aktive Arbeitszeit in der Statusleiste"
-            setShowBadge(false)
-        }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    }
-
-    private fun mainActivityIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        return PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun clockOutIntent(): PendingIntent {
-        val intent = Intent(this, NotificationActionActivity::class.java).apply {
-            action = NotificationActionActivity.ACTION_CLOCK_OUT
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        return PendingIntent.getActivity(
-            this, 104, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
 }

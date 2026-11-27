@@ -9,6 +9,7 @@ import com.flex.domain.repository.WorkDayRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -19,14 +20,15 @@ class BreakWarningWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val workDayRepository: WorkDayRepository,
     private val settingsRepository: SettingsRepository,
-    private val notificationHelper: BreakWarningNotificationHelper
+    private val notificationHelper: BreakWarningNotificationHelper,
+    private val clock: Clock
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         val settings = settingsRepository.getSettings().first()
         if (!settings.breakWarningEnabled) return Result.success()
 
-        val today = LocalDate.now()
+        val today = LocalDate.now(clock)
         val workDay = workDayRepository.getWorkDay(today).first() ?: return Result.success()
         val blocks = workDay.timeBlocks
 
@@ -38,7 +40,7 @@ class BreakWarningWorker @AssistedInject constructor(
         // scheduling imprecision — the worker is intended to fire after 6h.
         val runningBlock = blocks.find { it.endTime == null } ?: return Result.success()
         val hasCompletedBlock = blocks.any { it.endTime != null }
-        val runningMinutes = Duration.between(runningBlock.startTime, LocalTime.now()).toMinutes()
+        val runningMinutes = Duration.between(runningBlock.startTime, LocalTime.now(clock)).toMinutes()
         if (hasCompletedBlock && runningMinutes >= 330) {
             notificationHelper.showBreakWarningNotification()
         }

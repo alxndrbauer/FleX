@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.flex.domain.model.LocationDistribution
 import com.flex.ui.theme.HomeOfficeColor
@@ -25,12 +26,7 @@ fun LocationDistributionChart(
     val totalMinutes = distribution.officeMinutes + distribution.homeOfficeMinutes
 
     if (totalMinutes == 0L) {
-        Text(
-            text = "Keine Daten für diesen Zeitraum",
-            modifier = modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        ChartEmptyState(modifier = modifier, textAlign = TextAlign.Start)
         return
     }
 

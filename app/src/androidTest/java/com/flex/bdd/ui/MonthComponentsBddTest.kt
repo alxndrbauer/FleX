@@ -11,9 +11,9 @@ import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.testing.bddScenario
-import com.flex.ui.month.DayCell
-import com.flex.ui.month.LegendItem
-import com.flex.ui.month.WorkDayListItem
+import com.flex.ui.month.components.DayCell
+import com.flex.ui.month.components.LegendItem
+import com.flex.ui.month.components.WorkDayListItem
 import com.flex.ui.theme.FlexTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule

@@ -1,6 +1,6 @@
 package com.flex.domain.usecase
 
-import com.flex.data.local.PausePreferences
+import com.flex.domain.repository.PauseStateRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -10,7 +10,7 @@ import javax.inject.Inject
 
 class PauseWorkUseCase @Inject constructor(
     private val workDayRepository: WorkDayRepository,
-    private val pausePreferences: PausePreferences,
+    private val pauseStateRepository: PauseStateRepository,
     private val clock: Clock = Clock.systemDefaultZone()
 ) {
     suspend operator fun invoke(): Boolean {
@@ -20,7 +20,7 @@ class PauseWorkUseCase @Inject constructor(
         if (runningBlock == null) return false
 
         val now = LocalTime.now(clock).withSecond(0).withNano(0)
-        pausePreferences.pauseStartTime = System.currentTimeMillis()
+        pauseStateRepository.pauseStartTime = clock.millis()
         workDayRepository.saveTimeBlock(runningBlock.copy(endTime = now))
         return true
     }

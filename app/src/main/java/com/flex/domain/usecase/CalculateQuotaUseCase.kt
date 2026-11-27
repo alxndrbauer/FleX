@@ -1,16 +1,15 @@
 package com.flex.domain.usecase
 
 import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.QuotaStatus
 import com.flex.domain.model.Settings
 import com.flex.domain.model.WorkDay
-import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.DEFAULT_WORK_DAYS
-import com.flex.domain.model.getRuleForDate
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import com.flex.domain.model.getRuleForMonth
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -48,46 +47,21 @@ class CalculateQuotaUseCase @Inject constructor(
         var homeOfficeDays = 0
 
         for (day in workingDays) {
-            val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
-            val adjustedBlocks = if (isBusinessTrip) {
-                day.timeBlocks.sortedBy { it.startTime }
-            } else {
-                CalculateDayWorkTimeUseCase.adjustTimeBlocks(day.timeBlocks)
-            }
-            val dayResult = if (isBusinessTrip) {
+            val dayResult = if (day.dayType == DayType.BUSINESS_TRIP) {
                 calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true)
             } else {
                 calculateDayWorkTime(day.timeBlocks)
             }
-            val totalGross = dayResult.grossMinutes
-            totalWorkedMinutes += dayResult.netMinutes
+            val split = CalculateDayWorkTimeUseCase.splitLocationMinutes(day, dayResult)
+            totalWorkedMinutes += split.totalNetMinutes
 
-            var dayOfficeGross = 0L
-            var dayHomeOfficeGross = 0L
-            for (block in adjustedBlocks) {
-                val blockEnd = block.endTime ?: continue
-                val blockMinutes = java.time.Duration.between(block.startTime, blockEnd).toMinutes()
-                if (blockMinutes <= 0) continue
-                if (block.location == WorkLocation.OFFICE || isBusinessTrip) {
-                    dayOfficeGross += blockMinutes
-                } else {
-                    dayHomeOfficeGross += blockMinutes
-                }
-            }
             // Only count days that have at least one completed block
             val hasCompletedBlocks = day.timeBlocks.any { it.endTime != null }
             if (hasCompletedBlocks) {
-                if (dayOfficeGross >= dayHomeOfficeGross) officeDays++ else homeOfficeDays++
+                if (split.officeGrossMinutes >= split.homeOfficeGrossMinutes) officeDays++ else homeOfficeDays++
             }
-            // Distribute net time proportionally across locations
-            if (totalGross > 0) {
-                officeMinutes += dayOfficeGross * dayResult.netMinutes / totalGross
-                homeOfficeMinutes += dayHomeOfficeGross * dayResult.netMinutes / totalGross
-            }
-        }
-
-        fun getDailyTarget(date: LocalDate): Int {
-            return workTimeRules.getRuleForDate(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
+            officeMinutes += split.officeNetMinutes
+            homeOfficeMinutes += split.homeOfficeNetMinutes
         }
 
         fun getMonthlyTarget(ym: YearMonth): Int {
@@ -96,10 +70,8 @@ class CalculateQuotaUseCase @Inject constructor(
 
         val neutralDays = workDays.filter { it.dayType in neutralTypes }
         val neutralDaysDeduction = neutralDays.sumOf { day ->
-            val rule = workTimeRules.getRuleForDate(day.date)
-            val isWorkDay = if (rule != null) day.date.dayOfWeek in rule.workDays else true
-            if (isWorkDay) {
-                (rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes).toLong()
+            if (day.date.dayOfWeek in workTimeRules.effectiveWorkDays(day.date)) {
+                workTimeRules.effectiveDailyTarget(day.date, settings).toLong()
             } else 0L
         }
         val baseMonthlyTarget = getMonthlyTarget(yearMonth).toLong()
@@ -119,9 +91,7 @@ class CalculateQuotaUseCase @Inject constructor(
             val endDay = yearMonth.lengthOfMonth()
             (startDay..endDay).count { dayNum ->
                 val date = yearMonth.atDay(dayNum)
-                val rule = workTimeRules.getRuleForDate(date)
-                val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-                date.dayOfWeek in activeWorkDays
+                date.dayOfWeek in workTimeRules.effectiveWorkDays(date) && !PublicHolidays.isHoliday(date)
             }
         } else 0
 

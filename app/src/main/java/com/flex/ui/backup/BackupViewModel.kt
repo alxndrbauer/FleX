@@ -13,18 +13,19 @@ import com.flex.data.backup.BackupPreferences
 import com.flex.data.backup.BackupRepository
 import com.flex.data.backup.BackupWorker
 import com.flex.data.backup.ImportMode
+import com.flex.di.IoDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -50,7 +51,9 @@ data class BackupUiState(
 class BackupViewModel @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val backupRepository: BackupRepository,
-    private val backupPreferences: BackupPreferences
+    private val backupPreferences: BackupPreferences,
+    private val clock: Clock,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BackupUiState())
@@ -65,18 +68,28 @@ class BackupViewModel @Inject constructor(
     fun refreshState() = loadState()
 
     private fun loadState() {
+        viewModelScope.launch {
+            refreshStateInternal()
+        }
+    }
+
+    private suspend fun refreshStateInternal() {
         val lastBackup = backupPreferences.lastBackupTimestamp
         val dirUriString = backupPreferences.autoBackupDirectoryUri
         val dirUri = dirUriString?.let { Uri.parse(it) }
-        val count = if (dirUri != null) {
-            DocumentFile.fromTreeUri(appContext, dirUri)
-                ?.listFiles()
-                ?.count { it.name?.startsWith("flex_backup_") == true && it.name?.endsWith(".json") == true }
-                ?: 0
-        } else 0
-        val dirName = if (dirUri != null) {
-            DocumentFile.fromTreeUri(appContext, dirUri)?.name ?: dirUri.lastPathSegment
-        } else null
+        val (count, dirName) = withContext(ioDispatcher) {
+            if (dirUri != null) {
+                val docDir = DocumentFile.fromTreeUri(appContext, dirUri)
+                val backupCount = docDir
+                    ?.listFiles()
+                    ?.count { it.name?.startsWith("flex_backup_") == true && it.name?.endsWith(".json") == true }
+                    ?: 0
+                val name = docDir?.name ?: dirUri.lastPathSegment
+                backupCount to name
+            } else {
+                0 to null
+            }
+        }
 
         _uiState.update {
             it.copy(
@@ -84,7 +97,7 @@ class BackupViewModel @Inject constructor(
                 localBackupCount = count,
                 lastBackupTime = if (lastBackup > 0) {
                     Instant.ofEpochMilli(lastBackup)
-                        .atZone(ZoneId.systemDefault())
+                        .atZone(clock.zone)
                         .format(dateTimeFormatter)
                 } else null,
                 autoBackupDirectoryUri = dirUri,
@@ -106,8 +119,8 @@ class BackupViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, message = null) }
             try {
                 backupRepository.exportToUri(contentResolver, uri)
-                backupPreferences.lastBackupTimestamp = System.currentTimeMillis()
-                loadState()
+                backupPreferences.lastBackupTimestamp = clock.millis()
+                refreshStateInternal()
                 _uiState.update { it.copy(isLoading = false, message = "Export erfolgreich") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, message = "Export fehlgeschlagen: ${e.message}") }
@@ -179,7 +192,7 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun schedulePeriodicBackup(policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE) {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(clock)
         val hour = backupPreferences.autoBackupHour
         val minute = backupPreferences.autoBackupMinute
         var nextRun = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
@@ -207,16 +220,16 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, message = null) }
             try {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     val json = backupRepository.createBackupJson()
                     val timestamp =
-                        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                        LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
                     val file = docDir.createFile("application/json", "flex_backup_$timestamp")
                         ?: throw IllegalStateException("Datei konnte nicht erstellt werden")
 
                     appContext.contentResolver.openOutputStream(file.uri)
                         ?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                    backupPreferences.lastBackupTimestamp = System.currentTimeMillis()
+                    backupPreferences.lastBackupTimestamp = clock.millis()
 
                     val maxBackups = backupPreferences.maxLocalBackups
                     docDir.listFiles()
@@ -225,7 +238,7 @@ class BackupViewModel @Inject constructor(
                         .drop(maxBackups)
                         .forEach { it.delete() }
                 }
-                loadState()
+                refreshStateInternal()
                 _uiState.update {
                     it.copy(
                         isLoading = false,

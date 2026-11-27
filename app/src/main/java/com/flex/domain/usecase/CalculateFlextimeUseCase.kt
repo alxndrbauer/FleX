@@ -6,18 +6,37 @@ import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.DEFAULT_WORK_DAYS
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import com.flex.domain.model.getRuleForDate
 import com.flex.domain.model.hasDailyWorkTarget
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToLong
 import javax.inject.Inject
 
+data class DayFlextimeDelta(
+    val flextimeDeltaMinutes: Long,
+    val overtimeDeltaMinutes: Long
+)
+
 class CalculateFlextimeUseCase @Inject constructor(
     private val calculateDayWorkTime: CalculateDayWorkTimeUseCase
 ) {
+
+    fun calculateDayDelta(
+        day: WorkDay,
+        settings: Settings,
+        availableOvertimeBefore: Long,
+        workTimeRules: List<WorkTimeRule> = emptyList()
+    ): DayFlextimeDelta = calculateDayDelta(
+        day = day,
+        settings = settings,
+        availableOvertimeBefore = availableOvertimeBefore,
+        workTimeRules = workTimeRules
+    ) { blocks, isBusinessTrip ->
+        if (isBusinessTrip) calculateDayWorkTime(blocks, isBusinessTrip = true)
+        else calculateDayWorkTime(blocks)
+    }
 
     operator fun invoke(
         workDays: List<WorkDay>,
@@ -28,57 +47,16 @@ class CalculateFlextimeUseCase @Inject constructor(
         var earnedMinutes = 0L
         var overtimeMinutes = 0L
 
-        fun getDailyTarget(date: LocalDate): Int {
-            return workTimeRules.getRuleForDate(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-        }
-
         // Chronological order: an overtime day may only consume overtime earned before it.
         for (day in workDays.sortedBy { it.date }) {
-            val dailyTarget = getDailyTarget(day.date)
-            when (day.dayType) {
-                DayType.WORK, DayType.BUSINESS_TRIP -> {
-                    val result = if (day.dayType == DayType.BUSINESS_TRIP) {
-                        calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true)
-                    } else {
-                        calculateDayWorkTime(day.timeBlocks)
-                    }
-                    val ruleForDate = workTimeRules.getRuleForDate(day.date)
-                    val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-                    // Check if this is a non-working day (weekend or day off according to work time rule)
-                    val isNonWorkingDay = day.date.dayOfWeek !in activeWorkDays
-
-                    if (isNonWorkingDay) {
-                        // Work on scheduled off-days (e.g. weekend, off-Friday in 4-day week): count FULL time as flextime
-                        earnedMinutes += result.netMinutes
-                    } else {
-                        // Regular work day: count only extra hours over daily target
-                        earnedMinutes += result.netMinutes - dailyTarget
-                    }
-                }
-                DayType.SATURDAY_BONUS -> {
-                    val result = calculateDayWorkTime(day.timeBlocks)
-                    earnedMinutes += result.netMinutes // volle Arbeitszeit auf Gleitzeit
-                    overtimeMinutes += (result.netMinutes * 0.5).roundToLong() // 50% Bonus auf Überstunden
-                }
-                DayType.FLEX_DAY -> {
-                    earnedMinutes += -dailyTarget.toLong() // voller Tag wird abgezogen
-                }
-                DayType.OVERTIME_DAY -> {
-                    // Overtime covers the daily target up to the available balance (never below 0);
-                    // the uncovered remainder is deducted from the flextime account.
-                    // Days without a target (weekend, off-day, holiday) are neutral.
-                    val ruleForDate = workTimeRules.getRuleForDate(day.date)
-                    if (hasDailyWorkTarget(day.date, settings.dailyWorkMinutes, ruleForDate)) {
-                        val available = settings.initialOvertimeMinutes + overtimeMinutes
-                        val covered = overtimeCoverage(dailyTarget, available)
-                        overtimeMinutes -= covered
-                        earnedMinutes -= dailyTarget.toLong() - covered
-                    }
-                }
-                DayType.VACATION, DayType.SPECIAL_VACATION, DayType.SICK_DAY -> {
-                    // neutral
-                }
-            }
+            val delta = calculateDayDelta(
+                day = day,
+                settings = settings,
+                availableOvertimeBefore = settings.initialOvertimeMinutes + overtimeMinutes,
+                workTimeRules = workTimeRules
+            )
+            earnedMinutes += delta.flextimeDeltaMinutes
+            overtimeMinutes += delta.overtimeDeltaMinutes
         }
 
         val total = settings.initialFlextimeMinutes + earnedMinutes
@@ -88,10 +66,8 @@ class CalculateFlextimeUseCase @Inject constructor(
         if (yearMonth != null) {
             for (day in 1..yearMonth.lengthOfMonth()) {
                 val date = yearMonth.atDay(day)
-                val ruleForDate = workTimeRules.getRuleForDate(date)
-                val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-                if (date.dayOfWeek in activeWorkDays && !PublicHolidays.isHoliday(date)) {
-                    targetMinutes += getDailyTarget(date)
+                if (date.dayOfWeek in workTimeRules.effectiveWorkDays(date) && !PublicHolidays.isHoliday(date)) {
+                    targetMinutes += workTimeRules.effectiveDailyTarget(date, settings)
                 }
             }
         }
@@ -124,5 +100,47 @@ class CalculateFlextimeUseCase @Inject constructor(
         /** Minutes of a daily target covered by the overtime balance; a balance <= 0 covers nothing. */
         fun overtimeCoverage(dailyTarget: Int, availableOvertime: Long): Long =
             minOf(maxOf(availableOvertime, 0L), dailyTarget.toLong())
+
+        fun calculateDayDelta(
+            day: WorkDay,
+            settings: Settings,
+            availableOvertimeBefore: Long,
+            workTimeRules: List<WorkTimeRule> = emptyList(),
+            dayWorkTime: (List<com.flex.domain.model.TimeBlock>, Boolean) -> DayWorkTimeResult
+        ): DayFlextimeDelta {
+            val dailyTarget = workTimeRules.effectiveDailyTarget(day.date, settings)
+            return when (day.dayType) {
+                DayType.WORK, DayType.BUSINESS_TRIP -> {
+                    val result = dayWorkTime(day.timeBlocks, day.dayType == DayType.BUSINESS_TRIP)
+                    val isNonWorkingDay = day.date.dayOfWeek !in workTimeRules.effectiveWorkDays(day.date)
+                    val flexDelta = if (isNonWorkingDay) result.netMinutes else result.netMinutes - dailyTarget
+                    DayFlextimeDelta(flextimeDeltaMinutes = flexDelta, overtimeDeltaMinutes = 0L)
+                }
+                DayType.SATURDAY_BONUS -> {
+                    val result = dayWorkTime(day.timeBlocks, false)
+                    DayFlextimeDelta(
+                        flextimeDeltaMinutes = result.netMinutes,
+                        overtimeDeltaMinutes = (result.netMinutes * 0.5).roundToLong()
+                    )
+                }
+                DayType.FLEX_DAY -> DayFlextimeDelta(
+                    flextimeDeltaMinutes = -dailyTarget.toLong(),
+                    overtimeDeltaMinutes = 0L
+                )
+                DayType.OVERTIME_DAY -> {
+                    val ruleForDate = workTimeRules.getRuleForDate(day.date)
+                    if (hasDailyWorkTarget(day.date, settings.dailyWorkMinutes, ruleForDate)) {
+                        val covered = overtimeCoverage(dailyTarget, availableOvertimeBefore)
+                        DayFlextimeDelta(
+                            flextimeDeltaMinutes = -(dailyTarget.toLong() - covered),
+                            overtimeDeltaMinutes = -covered
+                        )
+                    } else {
+                        DayFlextimeDelta(0L, 0L)
+                    }
+                }
+                DayType.VACATION, DayType.SPECIAL_VACATION, DayType.SICK_DAY -> DayFlextimeDelta(0L, 0L)
+            }
+        }
     }
 }

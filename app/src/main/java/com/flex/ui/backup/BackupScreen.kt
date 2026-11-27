@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.flex.data.backup.ImportMode
+import com.flex.ui.components.TimePickerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -333,25 +334,12 @@ fun BackupScreen(
 
     // Time picker dialog
     if (uiState.showTimePicker) {
-        val timePickerState = rememberTimePickerState(
+        TimePickerDialog(
+            title = "Backup-Uhrzeit",
             initialHour = uiState.autoBackupHour,
             initialMinute = uiState.autoBackupMinute,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissTimePicker() },
-            title = { Text("Backup-Uhrzeit") },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.setBackupTime(timePickerState.hour, timePickerState.minute) }) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissTimePicker() }) {
-                    Text("Abbrechen")
-                }
-            }
+            onDismiss = { viewModel.dismissTimePicker() },
+            onConfirm = { hour, minute -> viewModel.setBackupTime(hour, minute) }
         )
     }
 

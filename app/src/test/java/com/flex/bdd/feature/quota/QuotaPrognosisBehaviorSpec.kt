@@ -67,7 +67,7 @@ class QuotaPrognosisBehaviorSpec : BehaviorSpec({
 
         When("ein zukünftiger voller Kalendermonat mit Standard-Arbeitstagen (Mo-Fr) betrachtet wird") {
             // Mai 2030: 31 Tage, startet am Mittwoch
-            // Werktage (Mo–Fr): 1.–3. Mai (3) + 4 volle Wochen (20) = 23 Tage
+            // Werktage (Mo–Fr): 23 minus 2 Feiertage (1. Mai & Christi Himmelfahrt 30. Mai) = 21 Tage
             val futureMonth = YearMonth.of(2030, 5)
             val status = calculateQuota(
                 workDays = emptyList(),
@@ -75,14 +75,14 @@ class QuotaPrognosisBehaviorSpec : BehaviorSpec({
                 yearMonth = futureMonth
             )
 
-            Then("werden alle Werktage (Montag bis Freitag) des Monats gezählt (23 Tage)") {
-                status.remainingWorkDays shouldBe 23
+            Then("werden alle Werktage (Montag bis Freitag) ohne Feiertage gezählt (21 Tage)") {
+                status.remainingWorkDays shouldBe 21
             }
         }
 
         When("ein zukünftiger Monat mit individueller WorkTimeRule für eine 4-Tage-Woche (Mo-Do) vorliegt") {
             // Mai 2030 mit Mo–Do:
-            // 1.–2. Mai (2) + 4 Wochen à 4 Tage (16) = 18 Tage
+            // 18 Tage minus 2 Feiertage (1. Mai Mi & Christi Himmelfahrt 30. Mai Do) = 16 Tage
             val futureMonth = YearMonth.of(2030, 5)
             val fourDayWeekRule = WorkTimeRule(
                 id = 1L,
@@ -99,8 +99,8 @@ class QuotaPrognosisBehaviorSpec : BehaviorSpec({
                 workTimeRules = listOf(fourDayWeekRule)
             )
 
-            Then("werden nur die aktiven Arbeitstage der Regel gezählt (18 Tage)") {
-                status.remainingWorkDays shouldBe 18
+            Then("werden nur die aktiven Arbeitstage der Regel ohne Feiertage gezählt (16 Tage)") {
+                status.remainingWorkDays shouldBe 16
             }
         }
 

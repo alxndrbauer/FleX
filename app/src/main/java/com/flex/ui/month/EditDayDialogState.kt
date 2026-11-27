@@ -3,7 +3,7 @@ package com.flex.ui.month
 import com.flex.domain.model.DayType
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
-import java.time.format.DateTimeFormatter
+import com.flex.ui.format.TimeFormatters
 
 /**
  * Per-block editor state for EditDayDialog.
@@ -38,7 +38,7 @@ fun calculateEditDayDialogState(
     val defaultLocation = if (workDay.dayType == DayType.BUSINESS_TRIP) WorkLocation.OFFICE else workDay.location
 
     // For non-work day types, always use Gesamtzeit (duration) tab — no per-block editors needed
-    if (workDay.dayType !in listOf(DayType.WORK, DayType.SATURDAY_BONUS, DayType.BUSINESS_TRIP)) {
+    if (!workDay.dayType.isWorkLike) {
         return EditDayDialogState(
             selectedTab = 1,
             blocks = listOf(
@@ -79,15 +79,15 @@ fun calculateEditDayDialogState(
             ).toInt()
             BlockEditorState(
                 startText = defaultStartTime,
-                endText = block.endTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+                endText = block.endTime.format(TimeFormatters.TIME_HH_MM),
                 durationHours = (durationMinutes / 60).toString(),
                 durationMinutes = (durationMinutes % 60).toString(),
                 location = block.location
             )
         } else {
             BlockEditorState(
-                startText = block.startTime.format(DateTimeFormatter.ofPattern("HH:mm")),
-                endText = block.endTime?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "00:00",
+                startText = block.startTime.format(TimeFormatters.TIME_HH_MM),
+                endText = block.endTime?.format(TimeFormatters.TIME_HH_MM) ?: "00:00",
                 durationHours = defaultDurationHours,
                 durationMinutes = defaultDurationMinutes,
                 location = block.location
@@ -100,8 +100,8 @@ fun calculateEditDayDialogState(
 
 private fun calculateDefaultEndTime(startTimeStr: String, dailyWorkMinutes: Int): String {
     return try {
-        val startTime = java.time.LocalTime.parse(startTimeStr, DateTimeFormatter.ofPattern("HH:mm"))
-        startTime.plusMinutes(dailyWorkMinutes.toLong()).format(DateTimeFormatter.ofPattern("HH:mm"))
+        val startTime = java.time.LocalTime.parse(startTimeStr, TimeFormatters.TIME_HH_MM)
+        startTime.plusMinutes(dailyWorkMinutes.toLong()).format(TimeFormatters.TIME_HH_MM)
     } catch (e: Exception) {
         "00:00"
     }

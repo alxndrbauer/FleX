@@ -450,7 +450,7 @@ class WorkTimeModelSpecificationTest {
 
             // Summenzeile: Netto 13:00 (2 erfasste Tage), Monatssoll 132:00 (22 Tage à 6:00), Diff -119:00
             val summaryLine = lines.last()
-            assertThat(summaryLine).contains(";13:00;132:00;119:00;")
+            assertThat(summaryLine).contains(";13:00;132:00;-119:00;")
         }
     }
 }

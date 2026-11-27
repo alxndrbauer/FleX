@@ -72,10 +72,11 @@ class PauseWorkUseCaseTest {
         assertThat(captor.firstValue.id).isEqualTo(5L)
         assertThat(captor.firstValue.endTime).isNotNull()
 
-        verify(pausePreferences).pauseStartTime = any()
+        val expectedMillis = fixedClock().millis()
+        verify(pausePreferences).pauseStartTime = expectedMillis
 
         val inOrder = org.mockito.kotlin.inOrder(pausePreferences, workDayRepository)
-        inOrder.verify(pausePreferences).pauseStartTime = any()
+        inOrder.verify(pausePreferences).pauseStartTime = expectedMillis
         inOrder.verify(workDayRepository).saveTimeBlock(any())
     }
 }

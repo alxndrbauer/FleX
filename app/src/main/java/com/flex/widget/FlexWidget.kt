@@ -28,7 +28,6 @@ import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -47,35 +46,19 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.flex.MainActivity
 import com.flex.R
-import com.flex.data.local.ThemePreferences
 import com.flex.domain.model.GaugeColorScheme
 import com.flex.domain.model.WorkLocation
 import com.flex.ui.theme.ClassicGreenGauge
-import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.abs
 
 class FlexWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val entryPoint = EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            FlexWidgetEntryPoint::class.java
-        )
-        val dataProvider = entryPoint.flexWidgetDataProvider()
-        val initialState = dataProvider.getWidgetState()
-        val themePreferences = entryPoint.themePreferences()
-
-        provideContent {
-            GlanceTheme {
-                val state by dataProvider.getWidgetStateFlow().collectAsState(initial = initialState)
-                val gaugeScheme by themePreferences.gaugeColorSchemeFlow.collectAsState()
-                FlexWidgetContent(state = state, gaugeScheme = gaugeScheme)
-            }
+        provideFlexGlance(context) { state, entryPoint ->
+            val gaugeScheme by entryPoint.themePreferences().gaugeColorSchemeFlow.collectAsState()
+            FlexWidgetContent(state = state, gaugeScheme = gaugeScheme)
         }
     }
 
@@ -133,7 +116,7 @@ class FlexWidget : GlanceAppWidget() {
                             )
                         )
                         Spacer(modifier = GlanceModifier.width(6.dp))
-                        val todayDateFormatted = formatHeaderDate(LocalDate.now())
+                        val todayDateFormatted = formatHeaderDate(state.today)
                         Text(
                             text = "• $todayDateFormatted",
                             style = TextStyle(
@@ -148,32 +131,7 @@ class FlexWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.defaultWeight())
 
                 // Modern Status Pill with Vector Icon
-                val (statusLabel, statusIconRes, statusBg, statusColor) = when {
-                    state.isClockRunning -> {
-                        val isOffice = state.currentLocation == WorkLocation.OFFICE
-                        val loc = if (isOffice) "Büro" else "Home-Office"
-                        val icon = if (isOffice) R.drawable.ic_widget_office else R.drawable.ic_widget_home
-                        val bg = if (isOffice) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.secondaryContainer
-                        val fg = if (isOffice) GlanceTheme.colors.onPrimaryContainer else GlanceTheme.colors.onSecondaryContainer
-                        StatusPillData(loc, icon, bg, fg)
-                    }
-                    state.isPaused -> {
-                        StatusPillData(
-                            "Pause",
-                            R.drawable.ic_widget_pause,
-                            GlanceTheme.colors.tertiaryContainer,
-                            GlanceTheme.colors.onTertiaryContainer
-                        )
-                    }
-                    else -> {
-                        StatusPillData(
-                            "Ausgestempelt",
-                            R.drawable.ic_widget_dot,
-                            GlanceTheme.colors.surfaceVariant,
-                            GlanceTheme.colors.onSurfaceVariant
-                        )
-                    }
-                }
+                val (statusLabel, statusIconRes, statusBg, statusColor) = resolveWidgetStatusPill(state)
 
                 Box(
                     modifier = GlanceModifier
@@ -221,9 +179,7 @@ class FlexWidget : GlanceAppWidget() {
                     val progressPercent = dailyProgress.percent
                     val isGoalReached = state.targetMinutesToday > 0 && state.netMinutesToday >= state.targetMinutesToday
 
-                    val netH = state.netMinutesToday / 60
-                    val netM = state.netMinutesToday % 60
-                    val netTimeFormatted = if (netH > 0) "${netH}h ${netM}m" else "${netM}min"
+                    val netTimeFormatted = WidgetTimeFormatters.formatHoursMinutes(state.netMinutesToday)
 
                     val targetH = state.targetMinutesToday / 60
                     val targetM = state.targetMinutesToday % 60
@@ -327,31 +283,28 @@ class FlexWidget : GlanceAppWidget() {
                     ) {
                         // 1. Gleitzeit (Saldo)
                         val bMin = state.flextimeBalanceMinutes
-                        val bH = kotlin.math.abs(bMin) / 60
-                        val bM = kotlin.math.abs(bMin) % 60
-                        val bSign = if (bMin >= 0) "+" else "-"
-                        val balanceText = "$bSign${bH}h ${bM}m"
+                        val balanceText = WidgetTimeFormatters.formatSignedHoursMinutes(bMin)
                         val isPos = bMin >= 0
 
                         val flexContainer = if (isPos) {
-                            dayNightColor(Color(0xFFF2E8FA), Color(0xFF331E48))
+                            widgetDayNightColor(Color(0xFFF2E8FA), Color(0xFF331E48))
                         } else {
-                            dayNightColor(Color(0xFFFFEBEE), Color(0xFF491414))
+                            widgetDayNightColor(Color(0xFFFFEBEE), Color(0xFF491414))
                         }
                         val flexIconBg = if (isPos) {
-                            dayNightColor(Color(0xFFE4D0F8), Color(0xFF4C2F6E))
+                            widgetDayNightColor(Color(0xFFE4D0F8), Color(0xFF4C2F6E))
                         } else {
-                            dayNightColor(Color(0xFFFFCDD2), Color(0xFF6B1B1B))
+                            widgetDayNightColor(Color(0xFFFFCDD2), Color(0xFF6B1B1B))
                         }
                         val flexIconTint = if (isPos) {
-                            dayNightColor(Color(0xFF3A1D5C), Color(0xFFE8D5FF))
+                            widgetDayNightColor(Color(0xFF3A1D5C), Color(0xFFE8D5FF))
                         } else {
-                            dayNightColor(Color(0xFFB71C1C), Color(0xFFFFB4AB))
+                            widgetDayNightColor(Color(0xFFB71C1C), Color(0xFFFFB4AB))
                         }
                         val flexValueColor = if (isPos) {
                             GlanceTheme.colors.onSurface
                         } else {
-                            dayNightColor(Color(0xFFB71C1C), Color(0xFFFFB4AB))
+                            widgetDayNightColor(Color(0xFFB71C1C), Color(0xFFFFB4AB))
                         }
 
                         HeroMetricCardGlance(
@@ -373,9 +326,9 @@ class FlexWidget : GlanceAppWidget() {
                             iconRes = R.drawable.ic_widget_coffee,
                             title = "Pause",
                             value = breakText,
-                            containerColor = dayNightColor(Color(0xFFE1EDFD), Color(0xFF1A3358)),
-                            iconBgColor = dayNightColor(Color(0xFFCCE0FF), Color(0xFF244A80)),
-                            iconTint = dayNightColor(Color(0xFF193C6F), Color(0xFFD0E2FF)),
+                            containerColor = widgetDayNightColor(Color(0xFFE1EDFD), Color(0xFF1A3358)),
+                            iconBgColor = widgetDayNightColor(Color(0xFFCCE0FF), Color(0xFF244A80)),
+                            iconTint = widgetDayNightColor(Color(0xFF193C6F), Color(0xFFD0E2FF)),
                             valueColor = GlanceTheme.colors.onSurface,
                             modifier = GlanceModifier.defaultWeight()
                         )
@@ -387,20 +340,15 @@ class FlexWidget : GlanceAppWidget() {
                         val (remText, remIcon) = when {
                             state.targetMinutesToday <= 0 -> "–" to R.drawable.ic_widget_schedule
                             isGoalReached -> "Erreicht ✓" to R.drawable.ic_widget_check
-                            else -> {
-                                val rH = remainingMin / 60
-                                val rM = remainingMin % 60
-                                val text = if (rH > 0) "${rH}h ${rM}m" else "${rM}min"
-                                text to R.drawable.ic_widget_hourglass
-                            }
+                            else -> WidgetTimeFormatters.formatHoursMinutes(remainingMin) to R.drawable.ic_widget_hourglass
                         }
                         HeroMetricCardGlance(
                             iconRes = remIcon,
                             title = "Verbleibend",
                             value = remText,
-                            containerColor = dayNightColor(Color(0xFFE7EDF8), Color(0xFF222F3E)),
-                            iconBgColor = dayNightColor(Color(0xFFD4E2F4), Color(0xFF31455E)),
-                            iconTint = dayNightColor(Color(0xFF253448), Color(0xFFD4E3F8)),
+                            containerColor = widgetDayNightColor(Color(0xFFE7EDF8), Color(0xFF222F3E)),
+                            iconBgColor = widgetDayNightColor(Color(0xFFD4E2F4), Color(0xFF31455E)),
+                            iconTint = widgetDayNightColor(Color(0xFF253448), Color(0xFFD4E3F8)),
                             valueColor = GlanceTheme.colors.onSurface,
                             modifier = GlanceModifier.defaultWeight()
                         )
@@ -417,7 +365,7 @@ class FlexWidget : GlanceAppWidget() {
                     // Large work time display
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = formatMinutes(state.netMinutesToday),
+                            text = WidgetTimeFormatters.formatMinutes(state.netMinutesToday),
                             style = TextStyle(
                                 color = GlanceTheme.colors.onSurface,
                                 fontSize = if (isCompactHeight) 20.sp else 24.sp,
@@ -426,7 +374,7 @@ class FlexWidget : GlanceAppWidget() {
                         )
                         Spacer(modifier = GlanceModifier.width(4.dp))
                         Text(
-                            text = "/ ${formatMinutes(state.targetMinutesToday)} Std.",
+                            text = "/ ${WidgetTimeFormatters.formatMinutes(state.targetMinutesToday)} Std.",
                             style = TextStyle(
                                 color = GlanceTheme.colors.onSurfaceVariant,
                                 fontSize = 12.sp,
@@ -441,7 +389,7 @@ class FlexWidget : GlanceAppWidget() {
                     Column(
                         horizontalAlignment = Alignment.End
                     ) {
-                        val flextimeFormatted = formatFlextime(state.flextimeBalanceMinutes)
+                        val flextimeFormatted = WidgetTimeFormatters.formatFlextime(state.flextimeBalanceMinutes)
                         val (flexBg, flexColor) = if (state.flextimeBalanceMinutes >= 0) {
                             GlanceTheme.colors.secondaryContainer to GlanceTheme.colors.onSecondaryContainer
                         } else {
@@ -538,7 +486,7 @@ class FlexWidget : GlanceAppWidget() {
                     val progressDetail = when {
                         state.targetMinutesToday <= 0 -> {
                             if (state.netMinutesToday > 0) {
-                                "${formatMinutes(state.netMinutesToday)} Std. (kein Soll)"
+                                "${WidgetTimeFormatters.formatMinutes(state.netMinutesToday)} Std. (kein Soll)"
                             } else {
                                 "Kein Tagessoll"
                             }
@@ -551,12 +499,12 @@ class FlexWidget : GlanceAppWidget() {
                             } else {
                                 ""
                             }
-                            "$progressPercent% (noch ${formatMinutes(remaining)} Std.$endSuffix)"
+                            "$progressPercent% (noch ${WidgetTimeFormatters.formatMinutes(remaining)} Std.$endSuffix)"
                         }
                     }
                     val displayText = if (isNarrow) {
                         if (state.targetMinutesToday <= 0) {
-                            if (state.netMinutesToday > 0) "${formatMinutes(state.netMinutesToday)} Std." else "Kein Soll"
+                            if (state.netMinutesToday > 0) "${WidgetTimeFormatters.formatMinutes(state.netMinutesToday)} Std." else "Kein Soll"
                         } else {
                             "$progressPercent%"
                         }
@@ -697,16 +645,6 @@ class FlexWidget : GlanceAppWidget() {
         }
     }
 
-    private data class StatusPillData(
-        val label: String,
-        val iconRes: Int,
-        val bg: ColorProvider,
-        val color: ColorProvider
-    )
-
-    private fun dayNightColor(day: Color, night: Color): ColorProvider =
-        androidx.glance.color.ColorProvider(day = day, night = night)
-
     @Composable
     private fun HeroMetricCardGlance(
         iconRes: Int,
@@ -817,25 +755,9 @@ class FlexWidget : GlanceAppWidget() {
         }
     }
 
-    private fun formatMinutes(minutes: Long): String {
-        val h = minutes / 60
-        val m = minutes % 60
-        return "%02d:%02d".format(h, m)
-    }
-
-    private fun formatFlextime(minutes: Long): String {
-        val sign = if (minutes >= 0) "+" else "-"
-        val absMinutes = abs(minutes)
-        val h = absMinutes / 60
-        val m = absMinutes % 60
-        return "%s%02d:%02d Std.".format(sign, h, m)
-    }
-
     companion object {
         fun resolveBadgeLabel(isNarrow: Boolean): String = if (isNarrow) "Saldo" else "Gleitzeit"
 
-        fun formatHeaderDate(date: LocalDate): String {
-            return DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMAN).format(date)
-        }
+        fun formatHeaderDate(date: LocalDate): String = WidgetTimeFormatters.formatHeaderDate(date)
     }
 }

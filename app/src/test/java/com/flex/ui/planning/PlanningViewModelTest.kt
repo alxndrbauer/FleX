@@ -78,6 +78,15 @@ class PlanningViewModelTest : BaseUnitTest() {
         whenever(buildPrognosisDays(any(), any(), any(), any())).thenAnswer { inv -> inv.getArgument(1) }
         whenever(settingsRepository.getQuotaRuleForMonth(any(), any())).thenReturn(null)
         whenever(settingsRepository.getWorkTimeRuleForDate(any(), any())).thenReturn(null)
+        val realSyncUseCase = SyncPlannedDaysWithWorkTimeRuleUseCase(
+            workDayRepository, settingsRepository, getSettings, calculateDayWorkTime
+        )
+        whenever(syncPlannedDaysWithWorkTimeRuleUseCase.canSyncPlannedDays(any(), any(), any(), any())).thenAnswer { inv ->
+            realSyncUseCase.canSyncPlannedDays(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3))
+        }
+        whenever(syncPlannedDaysWithWorkTimeRuleUseCase.detectPreviousDailyMinutes(any(), any(), any(), any())).thenAnswer { inv ->
+            realSyncUseCase.detectPreviousDailyMinutes(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3))
+        }
     }
 
     private fun createViewModel() = PlanningViewModel(

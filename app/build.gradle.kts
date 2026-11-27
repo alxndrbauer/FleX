@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.detekt)
 }
 
 android {
@@ -13,8 +14,8 @@ android {
         applicationId = "com.flex"
         minSdk = 33
         targetSdk = 37
-        versionCode = 30
-        versionName = "2.0.4-beta.5"
+        versionCode = 31
+        versionName = "2.1.0-beta.1"
 
         val updateManifestUrl = providers.gradleProperty("flexUpdateManifestUrl")
             .getOrElse("https://gist.githubusercontent.com/alxndrbauer/1eddf47c2c689bdc8b27ca2ef7395b02/raw/version.json")
@@ -60,7 +61,6 @@ android {
     }
 
     compileOptions {
-        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_25
         targetCompatibility = JavaVersion.VERSION_25
     }
@@ -84,6 +84,13 @@ android {
 
 kotlin {
     jvmToolchain(25)
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/baseline.xml")
+    parallel = true
 }
 
 tasks.withType<Test>().configureEach {
@@ -177,9 +184,6 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.osmdroid)
 
-    // Java 8+ API desugaring (for LocalDate/LocalTime on older APIs)
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
-
     // Unit Testing (JUnit 5 is okay here)
     testImplementation(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.engine)
@@ -237,4 +241,25 @@ tasks.register("checkTestWallClock") {
     }
 }
 
-tasks.named("check") { dependsOn("checkTestWallClock") }
+tasks.register("checkMainWallClock") {
+    group = "verification"
+    description = "Fails when production code reads the system clock directly outside allowlisted files."
+    val mainSources = fileTree("src/main/java") { include("**/*.kt") }
+    val clockPattern = Regex("""(LocalDate|LocalTime|YearMonth|LocalDateTime|Year|Instant)\.now\(\)|System\.currentTimeMillis\(\)""")
+    val allowlist = setOf(
+        "src/main/java/com/flex/di/AppModule.kt"
+    )
+    inputs.files(mainSources)
+    doLast {
+        val offenders = mainSources.filter { file ->
+            val relPath = file.relativeTo(projectDir).invariantSeparatorsPath
+            relPath !in allowlist && clockPattern.containsMatchIn(file.readText())
+        }
+        check(offenders.isEmpty()) {
+            "Produktionscode liest die Systemuhr direkt — injiziere java.time.Clock: " +
+                offenders.joinToString { it.relativeTo(projectDir).invariantSeparatorsPath }
+        }
+    }
+}
+
+tasks.named("check") { dependsOn("checkTestWallClock", "checkMainWallClock") }

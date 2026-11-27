@@ -1,6 +1,6 @@
 package com.flex.domain.usecase
 
-import com.flex.data.local.GeofencePreferences
+import com.flex.domain.repository.AutoClockStateRepository
 import com.flex.domain.repository.WorkDayRepository
 import javax.inject.Inject
 
@@ -12,10 +12,10 @@ import javax.inject.Inject
  */
 class IsAutoClockedInUseCase @Inject constructor(
     private val workDayRepository: WorkDayRepository,
-    private val geofencePreferences: GeofencePreferences
+    private val autoClockStateRepository: AutoClockStateRepository
 ) {
     suspend operator fun invoke(): Boolean {
-        val blockId = geofencePreferences.lastAutoTimeBlockId
+        val blockId = autoClockStateRepository.lastAutoTimeBlockId
         if (blockId <= 0L) return false
         val block = workDayRepository.getTimeBlockById(blockId) ?: return false
         return block.endTime == null

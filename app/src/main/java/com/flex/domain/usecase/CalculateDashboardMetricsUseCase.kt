@@ -13,8 +13,8 @@ import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkHabits
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.DEFAULT_WORK_DAYS
-import com.flex.domain.model.getRuleForDate
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -41,7 +41,7 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
 
         val plannedOfficeDays = monthWorkDays.count {
             it.isPlanned && (it.location == WorkLocation.OFFICE || it.dayType == DayType.BUSINESS_TRIP) &&
-            it.dayType in setOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS)
+            it.dayType.isWorkLike
         }
         val plannedHomeOfficeDays = monthWorkDays.count {
             it.isPlanned && it.location == WorkLocation.HOME_OFFICE &&
@@ -90,7 +90,7 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
         }
 
         val actualWorkDays = monthWorkDays.filter {
-            it.dayType in setOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS) && !it.isPlanned
+            it.dayType.isWorkLike && !it.isPlanned
         }
         val projectedFlextimeText = if (actualWorkDays.isNotEmpty() && actualQuota.remainingWorkDays > 0) {
             val totalActualNet = actualWorkDays.sumOf {
@@ -199,7 +199,11 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
             )
         }
 
-        val holidays = PublicHolidays.getHolidaysForYear(year)
+        val holidays = if (today.monthValue == 12) {
+            PublicHolidays.getHolidaysForYear(year) + PublicHolidays.getHolidaysForYear(year + 1)
+        } else {
+            PublicHolidays.getHolidaysForYear(year)
+        }
         holidays.filter { it.key >= today }.forEach { (date, name) ->
             events.add(
                 UpcomingEvent(
@@ -280,10 +284,8 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
         var targetMinutes = 0L
         var d = monday
         while (!d.isAfter(sunday)) {
-            val rule = workTimeRules.getRuleForDate(d)
-            val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-            if (d.dayOfWeek in activeWorkDays) {
-                targetMinutes += (rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes)
+            if (d.dayOfWeek in workTimeRules.effectiveWorkDays(d) && !PublicHolidays.isHoliday(d)) {
+                targetMinutes += workTimeRules.effectiveDailyTarget(d, settings)
             }
             d = d.plusDays(1)
         }

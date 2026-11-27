@@ -7,6 +7,7 @@ import com.flex.domain.model.FederalState
 import com.flex.domain.model.PublicHolidays
 import com.flex.domain.repository.HolidayRepository
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,7 +17,7 @@ class HolidayRepositoryImpl @Inject constructor(
     private val holidayCacheDao: HolidayCacheDao
 ) : HolidayRepository {
 
-    private val memoryCache = mutableMapOf<Pair<Int, FederalState>, Map<LocalDate, String>>()
+    private val memoryCache = ConcurrentHashMap<Pair<Int, FederalState>, Map<LocalDate, String>>()
 
     override suspend fun getHolidays(year: Int, federalState: FederalState): Map<LocalDate, String> {
         val key = year to federalState

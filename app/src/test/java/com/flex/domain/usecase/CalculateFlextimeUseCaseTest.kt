@@ -672,5 +672,29 @@ class CalculateFlextimeUseCaseTest {
         // week 5: 31(Mo) = 1 → total 13 days
         assertThat(result.targetMinutes).isEqualTo(13L * 480L)
     }
+
+    @Test
+    fun `calculateDayDelta computes flextime and overtime deltas for single day`() {
+        val overtimeDay = createWorkDay(
+            date = com.flex.support.TestDates.MONDAY,
+            dayType = DayType.OVERTIME_DAY
+        )
+
+        val partialCover = useCase.calculateDayDelta(
+            day = overtimeDay,
+            settings = settings,
+            availableOvertimeBefore = 200L
+        )
+        assertThat(partialCover.overtimeDeltaMinutes).isEqualTo(-200L)
+        assertThat(partialCover.flextimeDeltaMinutes).isEqualTo(-226L)
+
+        val noCover = useCase.calculateDayDelta(
+            day = overtimeDay,
+            settings = settings,
+            availableOvertimeBefore = 0L
+        )
+        assertThat(noCover.overtimeDeltaMinutes).isEqualTo(0L)
+        assertThat(noCover.flextimeDeltaMinutes).isEqualTo(-426L)
+    }
 }
 

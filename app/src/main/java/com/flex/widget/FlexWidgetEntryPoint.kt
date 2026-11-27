@@ -1,5 +1,6 @@
 package com.flex.widget
 
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.PausePreferences
 import com.flex.data.local.ThemePreferences
 import com.flex.domain.events.DataChangeEventBus
@@ -16,6 +17,7 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 interface FlexWidgetEntryPoint {
     fun flexWidgetDataProvider(): FlexWidgetDataProvider
+    fun workSessionCoordinator(): WorkSessionCoordinator
     fun clockInUseCase(): ClockInUseCase
     fun autoClockOutUseCase(): AutoClockOutUseCase
     fun pauseWorkUseCase(): PauseWorkUseCase

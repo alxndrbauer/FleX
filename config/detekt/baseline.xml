@@ -1,0 +1,1141 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:HeroCard.kt:state.isClockRunning &amp;&amp; isToday &amp;&amp; (remaining == null || remaining &gt; 0)</ID>
+    <ID>ComplexCondition:MonthViewModel.kt:MonthViewModel$dayType == DayType.OVERTIME_DAY &amp;&amp; existingDay?.dayType != DayType.OVERTIME_DAY &amp;&amp; (state.overtimeMinutesBefore(date) &lt;= 0 || !state.hasDailyTarget(date))</ID>
+    <ID>ComplexCondition:PermissionStatusChecker.kt:PermissionStatusChecker$settings.calendarSyncEnabled &amp;&amp; settings.calendarId != -1L &amp;&amp; (!granted(Manifest.permission.READ_CALENDAR) || !granted(Manifest.permission.WRITE_CALENDAR))</ID>
+    <ID>ComplexCondition:WorkDayListItem.kt:dailyFlextime != null &amp;&amp; (isWorkType || workDay.dayType == DayType.FLEX_DAY || dailyFlextime != 0L)</ID>
+    <ID>CyclomaticComplexMethod:BackupScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackupScreen</ID>
+    <ID>CyclomaticComplexMethod:BalanceDialog.kt:@Composable fun BalanceDialog</ID>
+    <ID>CyclomaticComplexMethod:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$fun calculateForecast: DashboardForecast</ID>
+    <ID>CyclomaticComplexMethod:CalculateDayWorkTimeUseCase.kt:CalculateDayWorkTimeUseCase$operator fun invoke: DayWorkTimeResult</ID>
+    <ID>CyclomaticComplexMethod:CalculateProjectedEndTimeUseCase.kt:CalculateProjectedEndTimeUseCase$operator fun invoke: ProjectedEndTime?</ID>
+    <ID>CyclomaticComplexMethod:CalendarSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CalendarSettingsScreen</ID>
+    <ID>CyclomaticComplexMethod:CheckBreakViolationUseCase.kt:CheckBreakViolationUseCase$operator fun invoke: BreakCheckResult</ID>
+    <ID>CyclomaticComplexMethod:CircularWorkGauge.kt:@Composable fun CircularWorkGauge</ID>
+    <ID>CyclomaticComplexMethod:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$@Suppress("UNUSED_PARAMETER") fun renderGauge: Bitmap</ID>
+    <ID>CyclomaticComplexMethod:EditDayDialog.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun EditDayDialog</ID>
+    <ID>CyclomaticComplexMethod:ExportService.kt:ExportService$fun exportToCsv</ID>
+    <ID>CyclomaticComplexMethod:ExportService.kt:ExportService$fun exportToPdf</ID>
+    <ID>CyclomaticComplexMethod:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun QuickActionsContent</ID>
+    <ID>CyclomaticComplexMethod:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun WideActionTile</ID>
+    <ID>CyclomaticComplexMethod:FlexWidget.kt:FlexWidget$@Composable private fun FlexWidgetContent</ID>
+    <ID>CyclomaticComplexMethod:FlexWidgetDataProvider.kt:FlexWidgetDataProvider$private fun calculateState: WidgetState</ID>
+    <ID>CyclomaticComplexMethod:FlextimeDetailsSheet.kt:@Composable private fun DailyFlextimeBreakdown</ID>
+    <ID>CyclomaticComplexMethod:FlextimeDetailsSheet.kt:@Composable private fun MonthlyFlextimeBreakdown</ID>
+    <ID>CyclomaticComplexMethod:GeofenceSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun GeofenceSettingsScreen</ID>
+    <ID>CyclomaticComplexMethod:HeroCard.kt:@Composable internal fun HeroCard</ID>
+    <ID>CyclomaticComplexMethod:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
+    <ID>CyclomaticComplexMethod:HomeViewModel.kt:HomeViewModel$private fun loadDayData</ID>
+    <ID>CyclomaticComplexMethod:MonthCalendarGrid.kt:@Composable fun DayCell</ID>
+    <ID>CyclomaticComplexMethod:MonthEntriesHelper.kt:MonthEntriesHelper$fun getDayTypeBadgeInfo: DayTypeBadgeInfo</ID>
+    <ID>CyclomaticComplexMethod:MonthScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun MonthScreen</ID>
+    <ID>CyclomaticComplexMethod:PermissionStatusChecker.kt:PermissionStatusChecker$fun checkIssues: List&lt;String&gt;</ID>
+    <ID>CyclomaticComplexMethod:PlanningCalendarSection.kt:@Composable internal fun FlextimePrognosisCard</ID>
+    <ID>CyclomaticComplexMethod:PlanningCalendarSection.kt:@OptIn(ExperimentalFoundationApi::class) @Composable internal fun PlanningCalendarGrid</ID>
+    <ID>CyclomaticComplexMethod:PlanningScreen.kt:@OptIn( ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class ) @Composable fun PlanningScreen</ID>
+    <ID>CyclomaticComplexMethod:PlanningViewModel.kt:PlanningViewModel$fun planDay</ID>
+    <ID>CyclomaticComplexMethod:PrepareExportDataUseCase.kt:PrepareExportDataUseCase$suspend operator fun invoke: ExportData</ID>
+    <ID>CyclomaticComplexMethod:QuotaDialog.kt:@Composable fun QuotaDialog</ID>
+    <ID>CyclomaticComplexMethod:QuotaRuleDialog.kt:@Composable fun QuotaRuleDialog</ID>
+    <ID>CyclomaticComplexMethod:SettingsDialogs.kt:@Composable fun SettingsScreenDialogs</ID>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsScreen</ID>
+    <ID>CyclomaticComplexMethod:TimeBlockEntryDialog.kt:@Composable fun EditTimeBlockDialog</ID>
+    <ID>CyclomaticComplexMethod:TimelineBlockItem.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun TimelineBlockItem</ID>
+    <ID>CyclomaticComplexMethod:WorkDayListItem.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun WorkDayListItem</ID>
+    <ID>CyclomaticComplexMethod:WorkSessionCoordinator.kt:WorkSessionCoordinator$suspend fun syncSystemState</ID>
+    <ID>CyclomaticComplexMethod:WorkTimeDialog.kt:@Composable fun WorkTimeDialog</ID>
+    <ID>CyclomaticComplexMethod:WorkTimeRuleDialog.kt:@Composable fun WorkTimeRuleDialog</ID>
+    <ID>CyclomaticComplexMethod:WorkTimeRulesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun WorkTimeRulesScreen</ID>
+    <ID>CyclomaticComplexMethod:WorkTimerService.kt:WorkTimerService$override fun onStartCommand: Int</ID>
+    <ID>CyclomaticComplexMethod:YearClosingCascadeHelper.kt:YearClosingCascadeHelper$suspend fun cascadeIfNeeded</ID>
+    <ID>CyclomaticComplexMethod:YearContextResolver.kt:YearContextResolver$fun resolveSettingsForYear: Settings</ID>
+    <ID>CyclomaticComplexMethod:YearHeatmap.kt:@Composable internal fun YearHeatmap</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:AnalyticsViewModel.kt:AnalyticsViewModel$(range, settings, workTimeRules, closings)</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:FlexWidget.kt:FlexWidget$val (statusLabel, statusIconRes, statusBg, statusColor) = resolveWidgetStatusPill(state)</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:HomeViewModel.kt:HomeViewModel$val (flextime, monthlyFlextime, liveFlextime, liveMonthlyFlextime) = if (isRunning &amp;&amp; isToday) { val todayWithNow = (workDay ?: WorkDay(date = today, location = workDay?.location ?: WorkLocation.OFFICE, dayType = selectedDayType)) .copy(dayType = selectedDayType, timeBlocks = blocksForCalc) val liveMDays = monthDays.filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow) val liveYDays = currentYearFlextimeDays.filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow) val baseMDays = monthDays.filter { !it.isPlanned &amp;&amp; it.date.isBefore(today) } listOf( baseFlextime, calculateFlextime(baseMDays, monthSettings, yearMonth, workTimeRules), calculateFlextime(liveYDays, todayYearSettings, todayYearMonth, workTimeRules), calculateFlextime(liveMDays, monthSettings, yearMonth, workTimeRules) ) } else { listOf( calculateFlextime(actualYearDays, todayYearSettings, todayYearMonth, workTimeRules), calculateFlextime(actualMonthDays, monthSettings, yearMonth, workTimeRules), null, null ) }</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:MonthViewModel.kt:MonthViewModel$(month, settings, rules, workTimeRules, closings)</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:PlanningViewModel.kt:PlanningViewModel$(month, settings, rules, workTimeRules, closings)</ID>
+    <ID>FunctionNaming:AboutScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun AboutScreen</ID>
+    <ID>FunctionNaming:AbsenceOverviewCard.kt:@Composable internal fun AbsenceOverviewCard</ID>
+    <ID>FunctionNaming:AnalyticsScreen.kt:@Composable fun AnalyticsScreen</ID>
+    <ID>FunctionNaming:AnnualVacationCard.kt:@Composable internal fun AnnualVacationCard</ID>
+    <ID>FunctionNaming:BackupScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackupScreen</ID>
+    <ID>FunctionNaming:BalanceDialog.kt:@Composable fun BalanceDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable fun CalendarFederalStateDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable fun CalendarPickerDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable fun CalendarTypesDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable fun IcsExportDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable fun SyncRangeDialog</ID>
+    <ID>FunctionNaming:CalendarSettingsDialogs.kt:@Composable private fun CheckboxDialogRow</ID>
+    <ID>FunctionNaming:CalendarSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CalendarSettingsScreen</ID>
+    <ID>FunctionNaming:CircularWorkGauge.kt:@Composable fun CircularWorkGauge</ID>
+    <ID>FunctionNaming:CurrentWeekCard.kt:@Composable internal fun CurrentWeekCard</ID>
+    <ID>FunctionNaming:DashboardQuotaCard.kt:@Composable internal fun DashboardQuotaCard</ID>
+    <ID>FunctionNaming:DashboardScreen.kt:@Composable fun DashboardScreen</ID>
+    <ID>FunctionNaming:DashboardSharedComponents.kt:@Composable internal fun DashboardYearSelectorHeader</ID>
+    <ID>FunctionNaming:DashboardSharedComponents.kt:@Composable internal fun QuotaStatItem</ID>
+    <ID>FunctionNaming:DashboardSharedComponents.kt:@Composable internal fun StatusBadge</ID>
+    <ID>FunctionNaming:EditDayDialog.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun EditDayDialog</ID>
+    <ID>FunctionNaming:EmptyStateView.kt:@Composable fun EmptyStateView</ID>
+    <ID>FunctionNaming:FlexDialogs.kt:@Composable fun ConfirmDeleteDialog</ID>
+    <ID>FunctionNaming:FlexDialogs.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun TimePickerDialog</ID>
+    <ID>FunctionNaming:FlexNavGraph.kt:@Composable private fun AnimatedNavIcon</ID>
+    <ID>FunctionNaming:FlexNavGraph.kt:@Composable private fun AppNavHost</ID>
+    <ID>FunctionNaming:FlexNavGraph.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FlexNavGraph</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun ActionButton</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun CompactPillContent</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun QuickActionsContent</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun RenderActionButton</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun StatusProgressTimeChip</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun WideActionTile</ID>
+    <ID>FunctionNaming:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun WideBarContent</ID>
+    <ID>FunctionNaming:FlexSnackbarHost.kt:@Composable fun FlexSnackbarHost</ID>
+    <ID>FunctionNaming:FlexWidget.kt:FlexWidget$@Composable private fun FlexWidgetContent</ID>
+    <ID>FunctionNaming:FlexWidget.kt:FlexWidget$@Composable private fun HeroMetricCardGlance</ID>
+    <ID>FunctionNaming:FlexWidget.kt:FlexWidget$@Composable private fun WidgetActionButton</ID>
+    <ID>FunctionNaming:FlextimeChartCard.kt:@Composable internal fun FlextimeChartCard</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun BaseBalanceCard</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun DailyFlextimeBreakdown</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun MetricColumn</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun MonthlyFlextimeBreakdown</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun SheetHeader</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@Composable private fun TotalBalanceCard</ID>
+    <ID>FunctionNaming:FlextimeDetailsSheet.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FlextimeDetailsSheet</ID>
+    <ID>FunctionNaming:FlextimeLineChart.kt:@Composable fun FlextimeLineChart</ID>
+    <ID>FunctionNaming:FloatingNavigationBar.kt:@Composable fun FloatingNavigationBar</ID>
+    <ID>FunctionNaming:FloatingNavigationBar.kt:@Composable private fun FloatingNavItem</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceBadge</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceEventHistorySection</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceHistoryRow</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceLocationCard</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceMapPreviewCard</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofencePermissionsCard</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@Composable fun GeofenceStatusPill</ID>
+    <ID>FunctionNaming:GeofenceComponents.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun GeofenceRadiusCard</ID>
+    <ID>FunctionNaming:GeofenceMapPreview.kt:@Composable fun GeofenceMapPreview</ID>
+    <ID>FunctionNaming:GeofenceSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun GeofenceSettingsScreen</ID>
+    <ID>FunctionNaming:HeroCard.kt:@Composable internal fun HeroCard</ID>
+    <ID>FunctionNaming:HeroMetricCard.kt:@Composable internal fun HeroMetricCard</ID>
+    <ID>FunctionNaming:HomeScreen.kt:@Composable private fun CompactQuotaCard</ID>
+    <ID>FunctionNaming:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
+    <ID>FunctionNaming:InfoTooltip.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun InfoTooltip</ID>
+    <ID>FunctionNaming:LocationDistributionChart.kt:@Composable fun LocationDistributionChart</ID>
+    <ID>FunctionNaming:MonthCalendarGrid.kt:@Composable fun DayCell</ID>
+    <ID>FunctionNaming:MonthCalendarGrid.kt:@Composable fun LegendItem</ID>
+    <ID>FunctionNaming:MonthCalendarGrid.kt:@OptIn(ExperimentalLayoutApi::class) @Composable internal fun MonthCalendarGrid</ID>
+    <ID>FunctionNaming:MonthExportDialog.kt:@Composable internal fun MonthExportDialog</ID>
+    <ID>FunctionNaming:MonthOverviewTile.kt:@Composable internal fun MonthOverviewTile</ID>
+    <ID>FunctionNaming:MonthScreen.kt:@Composable private fun MetricMiniTile</ID>
+    <ID>FunctionNaming:MonthScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun MonthScreen</ID>
+    <ID>FunctionNaming:MonthSummaryCard.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun MonthSummaryCard</ID>
+    <ID>FunctionNaming:MonthlyWorkHoursChart.kt:@Composable fun MonthlyWorkHoursChart</ID>
+    <ID>FunctionNaming:OfficeQuotaCard.kt:@Composable fun MiniProgressRing</ID>
+    <ID>FunctionNaming:OfficeQuotaCard.kt:@Composable fun OfficeQuotaCard</ID>
+    <ID>FunctionNaming:OfficeQuotaCard.kt:@Composable private fun QuotaMetricTile</ID>
+    <ID>FunctionNaming:OnboardingScreen.kt:@Composable fun OnboardingScreen</ID>
+    <ID>FunctionNaming:OnboardingScreen.kt:@Composable private fun OnboardingPageContent</ID>
+    <ID>FunctionNaming:OvertimeCard.kt:@Composable internal fun OvertimeCard</ID>
+    <ID>FunctionNaming:OvertimeLineChart.kt:@Composable fun OvertimeLineChart</ID>
+    <ID>FunctionNaming:PlanHoursDialog.kt:@Composable fun PlanHoursDialog</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@Composable internal fun ClearAllPlannedDialog</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@Composable internal fun FlextimePrognosisCard</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@Composable internal fun PlanningQuickActions</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@Composable internal fun SyncRuleDialog</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@OptIn(ExperimentalFoundationApi::class) @Composable internal fun PlanningCalendarGrid</ID>
+    <ID>FunctionNaming:PlanningCalendarSection.kt:@OptIn(ExperimentalLayoutApi::class) @Composable internal fun PlanTypeSelector</ID>
+    <ID>FunctionNaming:PlanningScreen.kt:@Composable fun MonthSummaryCard</ID>
+    <ID>FunctionNaming:PlanningScreen.kt:@Composable fun PlanHoursDialog</ID>
+    <ID>FunctionNaming:PlanningScreen.kt:@OptIn( ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class ) @Composable fun PlanningScreen</ID>
+    <ID>FunctionNaming:QuickActionsSheetContent.kt:@Composable fun QuickActionsSheetContent</ID>
+    <ID>FunctionNaming:QuickActionsSheetContent.kt:@Composable private fun DialogActionItem</ID>
+    <ID>FunctionNaming:QuotaDialog.kt:@Composable fun QuotaDialog</ID>
+    <ID>FunctionNaming:QuotaRuleCard.kt:@Composable fun QuotaRuleCard</ID>
+    <ID>FunctionNaming:QuotaRuleDialog.kt:@Composable fun QuotaRuleDialog</ID>
+    <ID>FunctionNaming:QuotaRulesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun QuotaRulesScreen</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun ChevronTrailing</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsGroup</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsGroupDivider</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsHeaderCard</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsIcon</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsItem</ID>
+    <ID>FunctionNaming:SettingsComponents.kt:@Composable fun SettingsSectionHeader</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun AppIconDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun BetaOptInDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun FederalStateDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun GaugeColorDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun NoUpdateDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun SettingsScreenDialogs</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable fun ThemeDialog</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable internal fun DialogStepperButton</ID>
+    <ID>FunctionNaming:SettingsDialogs.kt:@Composable private fun AppIconVariantItem</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsScreen</ID>
+    <ID>FunctionNaming:SpecialVacationDialogs.kt:@Composable internal fun SpecialVacationPayoutDialog</ID>
+    <ID>FunctionNaming:SpecialVacationDialogs.kt:@Composable internal fun SpecialVacationRevertDialog</ID>
+    <ID>FunctionNaming:SpecialVacationDialogs.kt:@Composable internal fun SpecialVacationStatusCard</ID>
+    <ID>FunctionNaming:StatusPill.kt:@Composable fun StatusPill</ID>
+    <ID>FunctionNaming:Theme.kt:@Composable fun FlexTheme</ID>
+    <ID>FunctionNaming:TileCardHeader.kt:@Composable fun TileCardHeader</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable fun EditTimeBlockDialog</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable fun ManualTimeEntryDialog</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable private fun DurationPreviewLabel</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable private fun OverlapWarningBanner</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable private fun TimeTextField</ID>
+    <ID>FunctionNaming:TimeBlockEntryDialog.kt:@Composable private fun WorkLocationSelector</ID>
+    <ID>FunctionNaming:TimeRangeSelector.kt:@Composable private fun CustomSelector</ID>
+    <ID>FunctionNaming:TimeRangeSelector.kt:@Composable private fun MonthSelector</ID>
+    <ID>FunctionNaming:TimeRangeSelector.kt:@Composable private fun YearSelector</ID>
+    <ID>FunctionNaming:TimeRangeSelector.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun TimeRangeSelector</ID>
+    <ID>FunctionNaming:TimeRangeSelector.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun DateRangePickerDialog</ID>
+    <ID>FunctionNaming:TimeSeriesLineChart.kt:@Composable fun ChartEmptyState</ID>
+    <ID>FunctionNaming:TimeSeriesLineChart.kt:@Composable fun TimeSeriesLineChart</ID>
+    <ID>FunctionNaming:TimelineBlockItem.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun TimelineBlockItem</ID>
+    <ID>FunctionNaming:UpcomingEventsCard.kt:@Composable internal fun UpcomingEventsCard</ID>
+    <ID>FunctionNaming:UpcomingEventsCard.kt:@Composable private fun UpcomingEventRow</ID>
+    <ID>FunctionNaming:UpdateDialog.kt:@Composable fun UpdateDialog</ID>
+    <ID>FunctionNaming:VacationDialog.kt:@Composable fun VacationDialog</ID>
+    <ID>FunctionNaming:WeeklyWorkHoursChart.kt:@Composable fun WeeklyWorkHoursChart</ID>
+    <ID>FunctionNaming:WifiSettingsScreen.kt:@Composable private fun WifiStatusPill</ID>
+    <ID>FunctionNaming:WifiSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun WifiSettingsScreen</ID>
+    <ID>FunctionNaming:WorkDayListItem.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun WorkDayListItem</ID>
+    <ID>FunctionNaming:WorkHabitsCard.kt:@Composable internal fun WorkHabitsCard</ID>
+    <ID>FunctionNaming:WorkTimeDialog.kt:@Composable fun WorkTimeDialog</ID>
+    <ID>FunctionNaming:WorkTimeRuleCard.kt:@Composable fun WorkTimeRuleCard</ID>
+    <ID>FunctionNaming:WorkTimeRuleDialog.kt:@Composable fun WorkTimeRuleDialog</ID>
+    <ID>FunctionNaming:WorkTimeRulesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun WorkTimeRulesScreen</ID>
+    <ID>FunctionNaming:YearChangeDialog.kt:@Composable fun YearChangeDialog</ID>
+    <ID>FunctionNaming:YearChangeDialog.kt:@Composable private fun InfoRow</ID>
+    <ID>FunctionNaming:YearHeatmap.kt:@Composable internal fun YearHeatmap</ID>
+    <ID>FunctionNaming:YearHeatmap.kt:@Composable internal fun YearHeatmapCard</ID>
+    <ID>FunctionNaming:YearHeatmap.kt:@OptIn(ExperimentalLayoutApi::class) @Composable internal fun HeatmapLegend</ID>
+    <ID>FunctionNaming:YearOverviewScreen.kt:@Composable fun YearOverviewScreen</ID>
+    <ID>FunctionNaming:YearSummaryCard.kt:@Composable internal fun ModernSummaryBadge</ID>
+    <ID>FunctionNaming:YearSummaryCard.kt:@Composable internal fun ModernYearSummaryCard</ID>
+    <ID>LargeClass:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec : BehaviorSpec</ID>
+    <ID>LargeClass:FlexWidget.kt:FlexWidget : GlanceAppWidget</ID>
+    <ID>LargeClass:HomeViewModel.kt:HomeViewModel : ViewModel</ID>
+    <ID>LargeClass:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec : BehaviorSpec</ID>
+    <ID>LargeClass:HomeViewModelTest.kt:HomeViewModelTest : BaseUnitTest</ID>
+    <ID>LargeClass:MonthViewModelTest.kt:MonthViewModelTest : BaseUnitTest</ID>
+    <ID>LargeClass:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest : BaseUnitTest</ID>
+    <ID>LongMethod:AboutScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun AboutScreen</ID>
+    <ID>LongMethod:AnalyticsScreen.kt:@Composable fun AnalyticsScreen</ID>
+    <ID>LongMethod:AnalyticsViewModel.kt:AnalyticsViewModel$private fun loadAnalyticsData</ID>
+    <ID>LongMethod:AnnualVacationCard.kt:@Composable internal fun AnnualVacationCard</ID>
+    <ID>LongMethod:BackupScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackupScreen</ID>
+    <ID>LongMethod:BalanceDialog.kt:@Composable fun BalanceDialog</ID>
+    <ID>LongMethod:BuildYearOverviewUseCase.kt:BuildYearOverviewUseCase$operator fun invoke: YearOverviewData</ID>
+    <ID>LongMethod:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$fun calculateForecast: DashboardForecast</ID>
+    <ID>LongMethod:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$fun calculateUpcomingEvents: List&lt;UpcomingEvent&gt;</ID>
+    <ID>LongMethod:CalculateQuotaUseCase.kt:CalculateQuotaUseCase$operator fun invoke: QuotaStatus</ID>
+    <ID>LongMethod:CalendarSettingsDialogs.kt:@Composable fun CalendarPickerDialog</ID>
+    <ID>LongMethod:CalendarSettingsDialogs.kt:@Composable fun CalendarTypesDialog</ID>
+    <ID>LongMethod:CalendarSettingsDialogs.kt:@Composable fun IcsExportDialog</ID>
+    <ID>LongMethod:CalendarSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CalendarSettingsScreen</ID>
+    <ID>LongMethod:CircularWorkGauge.kt:@Composable fun CircularWorkGauge</ID>
+    <ID>LongMethod:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$@Suppress("UNUSED_PARAMETER") fun renderGauge: Bitmap</ID>
+    <ID>LongMethod:CircularWorkGaugeGeometry.kt:CircularWorkGaugeGeometry$fun computeOvertimeGeometry: OvertimeGeometry</ID>
+    <ID>LongMethod:CurrentWeekCard.kt:@Composable internal fun CurrentWeekCard</ID>
+    <ID>LongMethod:DashboardQuotaCard.kt:@Composable internal fun DashboardQuotaCard</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable fun DashboardScreen</ID>
+    <ID>LongMethod:DashboardSharedComponents.kt:@Composable internal fun DashboardYearSelectorHeader</ID>
+    <ID>LongMethod:DashboardViewModel.kt:DashboardViewModel$@OptIn(ExperimentalCoroutinesApi::class) private fun loadData</ID>
+    <ID>LongMethod:DashboardViewModelTest.kt:DashboardViewModelTest$@Test fun `navigating to closed past year uses YearClosing snapshot without double counting and blocks payout modification`</ID>
+    <ID>LongMethod:EditDayDialog.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun EditDayDialog</ID>
+    <ID>LongMethod:ExportService.kt:ExportService$fun exportToPdf</ID>
+    <ID>LongMethod:FlexNavGraph.kt:@Composable private fun AppNavHost</ID>
+    <ID>LongMethod:FlexNavGraph.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FlexNavGraph</ID>
+    <ID>LongMethod:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun QuickActionsContent</ID>
+    <ID>LongMethod:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$@Composable private fun StatusProgressTimeChip</ID>
+    <ID>LongMethod:FlexWidget.kt:FlexWidget$@Composable private fun FlexWidgetContent</ID>
+    <ID>LongMethod:FlexWidgetDataProvider.kt:FlexWidgetDataProvider$private fun calculateState: WidgetState</ID>
+    <ID>LongMethod:FlextimeChartCard.kt:@Composable internal fun FlextimeChartCard</ID>
+    <ID>LongMethod:FlextimeDetailsSheet.kt:@Composable private fun DailyFlextimeBreakdown</ID>
+    <ID>LongMethod:FlextimeDetailsSheet.kt:@Composable private fun MonthlyFlextimeBreakdown</ID>
+    <ID>LongMethod:FlextimeDetailsSheet.kt:@Composable private fun SheetHeader</ID>
+    <ID>LongMethod:FlextimeDetailsSheet.kt:@Composable private fun TotalBalanceCard</ID>
+    <ID>LongMethod:FloatingNavigationBar.kt:@Composable private fun FloatingNavItem</ID>
+    <ID>LongMethod:GeofenceComponents.kt:@Composable fun GeofenceLocationCard</ID>
+    <ID>LongMethod:GeofenceComponents.kt:@Composable fun GeofenceMapPreviewCard</ID>
+    <ID>LongMethod:GeofenceComponents.kt:@Composable fun GeofencePermissionsCard</ID>
+    <ID>LongMethod:GeofenceComponents.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun GeofenceRadiusCard</ID>
+    <ID>LongMethod:GeofenceReceiver.kt:GeofenceReceiver$override fun onReceive</ID>
+    <ID>LongMethod:GeofenceSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun GeofenceSettingsScreen</ID>
+    <ID>LongMethod:HeroCard.kt:@Composable internal fun HeroCard</ID>
+    <ID>LongMethod:HeroMetricCard.kt:@Composable internal fun HeroMetricCard</ID>
+    <ID>LongMethod:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
+    <ID>LongMethod:HomeViewModel.kt:HomeViewModel$private fun loadDayData</ID>
+    <ID>LongMethod:LocationDistributionChart.kt:@Composable fun LocationDistributionChart</ID>
+    <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
+    <ID>LongMethod:MonthCalendarGrid.kt:@Composable fun DayCell</ID>
+    <ID>LongMethod:MonthCalendarGrid.kt:@OptIn(ExperimentalLayoutApi::class) @Composable internal fun MonthCalendarGrid</ID>
+    <ID>LongMethod:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$@Test fun `getDayTypeBadgeInfo provides correct icons and labels for all day types`</ID>
+    <ID>LongMethod:MonthExportDialog.kt:@Composable internal fun MonthExportDialog</ID>
+    <ID>LongMethod:MonthOverviewTile.kt:@Composable internal fun MonthOverviewTile</ID>
+    <ID>LongMethod:MonthScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun MonthScreen</ID>
+    <ID>LongMethod:MonthSummaryCard.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun MonthSummaryCard</ID>
+    <ID>LongMethod:MonthViewModel.kt:MonthViewModel$@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) private fun loadMonth</ID>
+    <ID>LongMethod:MonthlyWorkHoursChart.kt:@Composable fun MonthlyWorkHoursChart</ID>
+    <ID>LongMethod:OfficeQuotaCard.kt:@Composable fun MiniProgressRing</ID>
+    <ID>LongMethod:OfficeQuotaCard.kt:@Composable fun OfficeQuotaCard</ID>
+    <ID>LongMethod:PlanHoursDialog.kt:@Composable fun PlanHoursDialog</ID>
+    <ID>LongMethod:PlanningCalendarSection.kt:@Composable internal fun FlextimePrognosisCard</ID>
+    <ID>LongMethod:PlanningCalendarSection.kt:@OptIn(ExperimentalFoundationApi::class) @Composable internal fun PlanningCalendarGrid</ID>
+    <ID>LongMethod:PlanningScreen.kt:@OptIn( ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class ) @Composable fun PlanningScreen</ID>
+    <ID>LongMethod:PlanningViewModel.kt:PlanningViewModel$@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) private fun loadData</ID>
+    <ID>LongMethod:PrepareExportDataUseCase.kt:PrepareExportDataUseCase$suspend operator fun invoke: ExportData</ID>
+    <ID>LongMethod:QuickActionsSheetContent.kt:@Composable fun QuickActionsSheetContent</ID>
+    <ID>LongMethod:QuotaDialog.kt:@Composable fun QuotaDialog</ID>
+    <ID>LongMethod:QuotaRuleCard.kt:@Composable fun QuotaRuleCard</ID>
+    <ID>LongMethod:QuotaRuleDialog.kt:@Composable fun QuotaRuleDialog</ID>
+    <ID>LongMethod:QuotaRulesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun QuotaRulesScreen</ID>
+    <ID>LongMethod:September2026ExportFixture.kt:September2026ExportFixture$fun createSeptember2026WorkDays: List&lt;WorkDay&gt;</ID>
+    <ID>LongMethod:SettingsDialogs.kt:@Composable fun SettingsScreenDialogs</ID>
+    <ID>LongMethod:SettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsScreen</ID>
+    <ID>LongMethod:SpecialVacationDialogs.kt:@Composable internal fun SpecialVacationStatusCard</ID>
+    <ID>LongMethod:TimeBlockEntryDialog.kt:@Composable fun EditTimeBlockDialog</ID>
+    <ID>LongMethod:TimeBlockEntryDialog.kt:@Composable fun ManualTimeEntryDialog</ID>
+    <ID>LongMethod:TimeRangeSelector.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun TimeRangeSelector</ID>
+    <ID>LongMethod:TimeSeriesLineChart.kt:@Composable fun TimeSeriesLineChart</ID>
+    <ID>LongMethod:TimelineBlockItem.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun TimelineBlockItem</ID>
+    <ID>LongMethod:UpcomingEventsCard.kt:@Composable private fun UpcomingEventRow</ID>
+    <ID>LongMethod:VacationDialog.kt:@Composable fun VacationDialog</ID>
+    <ID>LongMethod:WeeklyWorkHoursChart.kt:@Composable fun WeeklyWorkHoursChart</ID>
+    <ID>LongMethod:WifiSettingsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun WifiSettingsScreen</ID>
+    <ID>LongMethod:WorkDayListItem.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun WorkDayListItem</ID>
+    <ID>LongMethod:WorkTimeDialog.kt:@Composable fun WorkTimeDialog</ID>
+    <ID>LongMethod:WorkTimeRuleCard.kt:@Composable fun WorkTimeRuleCard</ID>
+    <ID>LongMethod:WorkTimeRuleDialog.kt:@Composable fun WorkTimeRuleDialog</ID>
+    <ID>LongMethod:WorkTimeRulesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun WorkTimeRulesScreen</ID>
+    <ID>LongMethod:WorkTimerService.kt:WorkTimerService$override fun onStartCommand: Int</ID>
+    <ID>LongMethod:YearChangeDialog.kt:@Composable fun YearChangeDialog</ID>
+    <ID>LongMethod:YearClosingCascadeHelper.kt:YearClosingCascadeHelper$suspend fun cascadeIfNeeded</ID>
+    <ID>LongMethod:YearContextResolver.kt:YearContextResolver$fun resolveSettingsForYear: Settings</ID>
+    <ID>LongMethod:YearHeatmap.kt:@Composable internal fun YearHeatmap</ID>
+    <ID>LongMethod:YearOverviewScreen.kt:@Composable fun YearOverviewScreen</ID>
+    <ID>LongMethod:YearOverviewViewModel.kt:YearOverviewViewModel$@OptIn(ExperimentalCoroutinesApi::class) private fun loadData</ID>
+    <ID>LongMethod:YearSummaryCard.kt:@Composable internal fun ModernYearSummaryCard</ID>
+    <ID>LoopWithTooManyJumpStatements:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$for</ID>
+    <ID>LoopWithTooManyJumpStatements:CalculateDayWorkTimeUseCase.kt:CalculateDayWorkTimeUseCase.Companion$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PlanningViewModel.kt:PlanningViewModel$for</ID>
+    <ID>MagicNumber:AboutScreen.kt:50</ID>
+    <ID>MagicNumber:AnalyticsViewModel.kt:AnalyticsUiState$2026</ID>
+    <ID>MagicNumber:AnnualVacationCard.kt:50</ID>
+    <ID>MagicNumber:BackupScreen.kt:20</ID>
+    <ID>MagicNumber:BreakWarningWorker.kt:BreakWarningWorker$330</ID>
+    <ID>MagicNumber:CalculateAnalyticsUseCase.kt:CalculateAnalyticsUseCase$12</ID>
+    <ID>MagicNumber:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$3L</ID>
+    <ID>MagicNumber:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$4</ID>
+    <ID>MagicNumber:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$60</ID>
+    <ID>MagicNumber:CalculateDayWorkTimeUseCase.kt:CalculateDayWorkTimeUseCase.Companion$5</ID>
+    <ID>MagicNumber:CalendarSettingsDialogs.kt:12</ID>
+    <ID>MagicNumber:CalendarSettingsDialogs.kt:2026</ID>
+    <ID>MagicNumber:CalendarSettingsDialogs.kt:31</ID>
+    <ID>MagicNumber:CalendarSettingsDialogs.kt:5</ID>
+    <ID>MagicNumber:CalendarSyncService.kt:CalendarSyncService$3</ID>
+    <ID>MagicNumber:CheckSpecialVacationEligibilityUseCase.kt:CheckSpecialVacationEligibilityUseCase$10</ID>
+    <ID>MagicNumber:CheckSpecialVacationEligibilityUseCase.kt:CheckSpecialVacationEligibilityUseCase$31</ID>
+    <ID>MagicNumber:CircularWorkGauge.kt:180f</ID>
+    <ID>MagicNumber:CircularWorkGauge.kt:4f</ID>
+    <ID>MagicNumber:CircularWorkGauge.kt:50</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$0.13f</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$0.5f</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$0x00FFFFFF</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$180f</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$24</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$35</ID>
+    <ID>MagicNumber:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$360f</ID>
+    <ID>MagicNumber:DashboardSharedComponents.kt:50</ID>
+    <ID>MagicNumber:DashboardViewModel.kt:DashboardUiState$2026</ID>
+    <ID>MagicNumber:DashboardViewModel.kt:DateSelection$2026</ID>
+    <ID>MagicNumber:EditDayDialog.kt:8</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$10f</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$12</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$12f</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$20f</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$25f</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$3f</ID>
+    <ID>MagicNumber:ExportService.kt:ExportService$9f</ID>
+    <ID>MagicNumber:FlexColors.kt:FlexSemanticColors$0xFF808080</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:150</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:180</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:200</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:280</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:300</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:4</ID>
+    <ID>MagicNumber:FlexNavGraph.kt:40</ID>
+    <ID>MagicNumber:FlexQuickActionsWidget.kt:FlexQuickActionsWidget.Companion$0.5f</ID>
+    <ID>MagicNumber:FlexQuickActionsWidget.kt:FlexQuickActionsWidget.Companion$3</ID>
+    <ID>MagicNumber:FlexQuickActionsWidget.kt:FlexQuickActionsWidget.Companion$4</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF193C6F</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF1A3358</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF222F3E</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF244A80</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF253448</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFF31455E</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFCCE0FF</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFD0E2FF</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFD4E2F4</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFD4E3F8</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFE1EDFD</ID>
+    <ID>MagicNumber:FlexWidget.kt:FlexWidget$0xFFE7EDF8</ID>
+    <ID>MagicNumber:FlextimeChartCard.kt:50</ID>
+    <ID>MagicNumber:FloatingNavigationBar.kt:140</ID>
+    <ID>MagicNumber:FloatingNavigationBar.kt:180</ID>
+    <ID>MagicNumber:GeofenceComponents.kt:100</ID>
+    <ID>MagicNumber:GeofenceComponents.kt:150</ID>
+    <ID>MagicNumber:GeofenceComponents.kt:250</ID>
+    <ID>MagicNumber:GeofenceComponents.kt:500</ID>
+    <ID>MagicNumber:GeofenceSettingsScreen.kt:2500</ID>
+    <ID>MagicNumber:HeroCard.kt:0.5f</ID>
+    <ID>MagicNumber:HeroCard.kt:200</ID>
+    <ID>MagicNumber:HeroCard.kt:50</ID>
+    <ID>MagicNumber:HolidayApiService.kt:HolidayApiService$5_000</ID>
+    <ID>MagicNumber:HolidayRepositoryImpl.kt:HolidayRepositoryImpl$12</ID>
+    <ID>MagicNumber:HolidayRepositoryImpl.kt:HolidayRepositoryImpl$24</ID>
+    <ID>MagicNumber:HolidayRepositoryImpl.kt:HolidayRepositoryImpl$31</ID>
+    <ID>MagicNumber:HolidayRepositoryImpl.kt:HolidayRepositoryImpl$49</ID>
+    <ID>MagicNumber:HomeScreen.kt:0.179f</ID>
+    <ID>MagicNumber:HomeScreen.kt:0.5</ID>
+    <ID>MagicNumber:HomeScreen.kt:150</ID>
+    <ID>MagicNumber:HomeScreen.kt:250</ID>
+    <ID>MagicNumber:HomeScreen.kt:50</ID>
+    <ID>MagicNumber:HomeViewModel.kt:HomeUiState$12</ID>
+    <ID>MagicNumber:HomeViewModel.kt:HomeUiState$2026</ID>
+    <ID>MagicNumber:HomeViewModel.kt:HomeViewModel$15_000L</ID>
+    <ID>MagicNumber:HomeViewModel.kt:HomeViewModel$500</ID>
+    <ID>MagicNumber:MainActivity.kt:MainActivity$36</ID>
+    <ID>MagicNumber:MonthCalendarGrid.kt:160</ID>
+    <ID>MagicNumber:MonthCalendarGrid.kt:200</ID>
+    <ID>MagicNumber:MonthCalendarGrid.kt:220</ID>
+    <ID>MagicNumber:MonthCalendarGrid.kt:7</ID>
+    <ID>MagicNumber:MonthEntriesHelper.kt:MonthEntriesHelper$12</ID>
+    <ID>MagicNumber:MonthOverviewTile.kt:50</ID>
+    <ID>MagicNumber:MonthSummaryCard.kt:50</ID>
+    <ID>MagicNumber:MonthViewModel.kt:MonthUiState$12</ID>
+    <ID>MagicNumber:MonthViewModel.kt:MonthUiState$2026</ID>
+    <ID>MagicNumber:MonthlyWorkHoursChart.kt:60.0</ID>
+    <ID>MagicNumber:NotificationActionActivity.kt:NotificationActionActivity$34</ID>
+    <ID>MagicNumber:ObserveYearContextUseCase.kt:ObserveYearContextUseCase$12</ID>
+    <ID>MagicNumber:ObserveYearContextUseCase.kt:ObserveYearContextUseCase$31</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:0.35f</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:0.5f</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:0.70f</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:1.3f</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:255</ID>
+    <ID>MagicNumber:OfficeQuotaCard.kt:50</ID>
+    <ID>MagicNumber:PlanningCalendarSection.kt:7</ID>
+    <ID>MagicNumber:PlanningViewModel.kt:PlanningUiState$2026</ID>
+    <ID>MagicNumber:PlanningViewModel.kt:PlanningViewModel$11L</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$10</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$12</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$24</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$25</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$26</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$3</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$31</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$39</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$49</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$5</ID>
+    <ID>MagicNumber:PublicHolidays.kt:PublicHolidays$50</ID>
+    <ID>MagicNumber:QuickActionsSheetContent.kt:0.86f</ID>
+    <ID>MagicNumber:QuickSettingsTileService.kt:QuickSettingsTileService$30_000</ID>
+    <ID>MagicNumber:QuotaDialog.kt:31</ID>
+    <ID>MagicNumber:QuotaRuleCard.kt:0.85f</ID>
+    <ID>MagicNumber:QuotaRuleCard.kt:1.15f</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:100</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:2026</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:3</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:30</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:31</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:4</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:40</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:50</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:60</ID>
+    <ID>MagicNumber:QuotaRuleDialog.kt:70</ID>
+    <ID>MagicNumber:Settings.kt:Settings$8</ID>
+    <ID>MagicNumber:SettingsDialogs.kt:0xFF000000</ID>
+    <ID>MagicNumber:SettingsDialogs.kt:0xFF3DDC84</ID>
+    <ID>MagicNumber:SettingsRepositoryImpl.kt:SettingsRepositoryImpl$8</ID>
+    <ID>MagicNumber:TimeBlockEntryDialog.kt:8</ID>
+    <ID>MagicNumber:TimeFormatters.kt:TimeFormatters$60.0</ID>
+    <ID>MagicNumber:TimeRangeSelector.kt:0.95f</ID>
+    <ID>MagicNumber:TimeRangeSelector.kt:2026</ID>
+    <ID>MagicNumber:TimeSeriesLineChart.kt:60.0</ID>
+    <ID>MagicNumber:TimelineBlockItem.kt:0.7f</ID>
+    <ID>MagicNumber:TimelineBlockItem.kt:12</ID>
+    <ID>MagicNumber:UpcomingEventsCard.kt:50</ID>
+    <ID>MagicNumber:UpdateChecker.kt:UpdateChecker$5_000</ID>
+    <ID>MagicNumber:UpdateDownloader.kt:UpdateDownloader$15_000</ID>
+    <ID>MagicNumber:UpdateDownloader.kt:UpdateDownloader$200</ID>
+    <ID>MagicNumber:UpdateDownloader.kt:UpdateDownloader$299</ID>
+    <ID>MagicNumber:UpdateDownloader.kt:UpdateDownloader$30_000</ID>
+    <ID>MagicNumber:VacationGroupUtil.kt:VacationGroupUtil$3</ID>
+    <ID>MagicNumber:WidgetState.kt:WidgetState$2026</ID>
+    <ID>MagicNumber:WifiSettingsScreen.kt:0xFF34A853</ID>
+    <ID>MagicNumber:WifiSettingsScreen.kt:2500</ID>
+    <ID>MagicNumber:WorkDayListItem.kt:12</ID>
+    <ID>MagicNumber:WorkTimeDialog.kt:15</ID>
+    <ID>MagicNumber:WorkTimeDialog.kt:60</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:140</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:154</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:160</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:2026</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:26</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:3</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:4</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:48</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:7</ID>
+    <ID>MagicNumber:WorkTimeRuleDialog.kt:8</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$100</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$102</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$103</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$104</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$36</ID>
+    <ID>MagicNumber:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$540</ID>
+    <ID>MagicNumber:YearHeatmap.kt:6</ID>
+    <ID>MagicNumber:YearOverviewScreen.kt:50</ID>
+    <ID>MagicNumber:YearOverviewViewModel.kt:YearOverviewUiState$2026</ID>
+    <ID>MagicNumber:YearSummaryCard.kt:50</ID>
+    <ID>MatchingDeclarationName:EditDayDialog.kt:MutableBlockState</ID>
+    <ID>MatchingDeclarationName:FlexColors.kt:FlexSemanticColors</ID>
+    <ID>MatchingDeclarationName:GeofenceComponents.kt:BadgeType</ID>
+    <ID>MatchingDeclarationName:MainDispatcherRule.kt:MainDispatcherExtension : BeforeEachCallbackAfterEachCallback</ID>
+    <ID>MatchingDeclarationName:Qualifiers.kt:IoDispatcher</ID>
+    <ID>MatchingDeclarationName:QuickActionsSheetContent.kt:QuickActionsActionHandler</ID>
+    <ID>MatchingDeclarationName:SettingsDialogs.kt:SettingsDialogType</ID>
+    <ID>MatchingDeclarationName:TestClock.kt:TestDates</ID>
+    <ID>MaxLineLength:AboutScreen.kt:Text("• ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)</ID>
+    <ID>MaxLineLength:AboutScreen.kt:Text(item, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)</ID>
+    <ID>MaxLineLength:AnalyticsScreen.kt:Text("Gleitzeit-Verlauf", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:AnalyticsScreen.kt:Text("Monatliche Arbeitszeit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:AnalyticsScreen.kt:Text("Standort-Verteilung", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:AnalyticsScreen.kt:Text("Wöchentliche Arbeitszeit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:AnalyticsViewModel.kt:AnalyticsViewModel$val effectiveSettings = yearContext.effectiveSettings.copy(settingsYear = settings.settingsYear)</ID>
+    <ID>MaxLineLength:AppModule.kt:AppModule$)</ID>
+    <ID>MaxLineLength:AppModule.kt:AppModule$fun</ID>
+    <ID>MaxLineLength:BackupRepository.kt:BackupRepository$suspend</ID>
+    <ID>MaxLineLength:BackupScreen.kt:"${uiState.localBackupCount} Backups im gewählten Verzeichnis (max. ${uiState.maxLocalBackups})"</ID>
+    <ID>MaxLineLength:BackupViewModel.kt:BackupViewModel$_uiState.update { it.copy(isLoading = false, message = "Import fehlgeschlagen: ${e.message}", pendingImportUri = null) }</ID>
+    <ID>MaxLineLength:BackupViewModelBehaviorSpec.kt:BackupViewModelBehaviorSpec$val viewModel = BackupViewModel(context, backupRepository, backupPreferences, fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher)</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:color = if (isMinus) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:color = if (isMinus) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:color = if (isPlus) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:color = if (isPlus) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:tint = if (isMinus) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:tint = if (isPlus) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:BalanceDialog.kt:val isMinutesValid = minutes.isNotBlank() &amp;&amp; (minutes.toIntOrNull() != null) &amp;&amp; (minutes.toIntOrNull() ?: -1) in 0..59</ID>
+    <ID>MaxLineLength:BreakRulesBehaviorSpec.kt:BreakRulesBehaviorSpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:BreakRulesBehaviorSpec.kt:BreakRulesBehaviorSpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 50), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:BreakRulesBehaviorSpec.kt:BreakRulesBehaviorSpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 10), endTime = LocalTime.of(15, 30), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:BreakRulesBehaviorSpec.kt:BreakRulesBehaviorSpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:BreakRulesBehaviorSpec.kt:BreakRulesBehaviorSpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(14, 10), endTime = LocalTime.of(16, 40), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:BreakWarningNotificationHelper.kt:BreakWarningNotificationHelper$.</ID>
+    <ID>MaxLineLength:BuildPrognosisDaysUseCase.kt:BuildPrognosisDaysUseCase$timeBlocks = listOf(TimeBlock(workDayId = 0, startTime = start, endTime = end, isDuration = true, location = WorkLocation.HOME_OFFICE))</ID>
+    <ID>MaxLineLength:BuildPrognosisDaysUseCase.kt:BuildPrognosisDaysUseCase$timeBlocks = listOf(TimeBlock(workDayId = existing.id, startTime = start, endTime = end, isDuration = true, location = existing.location))</ID>
+    <ID>MaxLineLength:BuildPrognosisDaysUseCaseTest.kt:BuildPrognosisDaysUseCaseTest$assertThat(day.timeBlocks[0].endTime).isEqualTo(customStartTime.plusMinutes(customSettings.dailyWorkMinutes.toLong()))</ID>
+    <ID>MaxLineLength:BuildYearOverviewUseCaseTest.kt:BuildYearOverviewUseCaseTest$TimeBlock(startTime = LocalTime.of(13, 30), endTime = LocalTime.of(16, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:BuildYearOverviewUseCaseTest.kt:BuildYearOverviewUseCaseTest$TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:BuildYearOverviewUseCaseTest.kt:BuildYearOverviewUseCaseTest$TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(13, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = -30, totalMinutes = -30, overtimeMinutes = 0, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = 0, totalMinutes = 0, overtimeMinutes = 0, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = 1440, totalMinutes = 1440, overtimeMinutes = 0, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = 480, totalMinutes = 480, overtimeMinutes = 0, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = 480, totalMinutes = 480, overtimeMinutes = 240, earnedOvertimeMinutes = 240, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateAnalyticsUseCaseTest.kt:CalculateAnalyticsUseCaseTest$FlextimeBalance(earnedMinutes = 60, totalMinutes = 60, overtimeMinutes = 0, targetMinutes = 0, initialMinutes = 0)</ID>
+    <ID>MaxLineLength:CalculateDailyOvertimeTimelineUseCaseTest.kt:CalculateDailyOvertimeTimelineUseCaseTest$TimeBlock(workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 30), isDuration = true, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalculateDailyOvertimeTimelineUseCaseTest.kt:CalculateDailyOvertimeTimelineUseCaseTest$TimeBlock(workDayId = 2, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(13, 0), isDuration = true, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalculateDashboardMetricsUseCaseTest.kt:CalculateDashboardMetricsUseCaseTest$assertThat(forecast.projectedQuotaText).contains("Inkl. 1 geplanten Tagen: 3 / 8 Tage. Es fehlen noch 5 Büro-Tage bis zum Ziel.")</ID>
+    <ID>MaxLineLength:CalculateDashboardMetricsUseCaseTest.kt:CalculateDashboardMetricsUseCaseTest$assertThat(forecast.projectedQuotaText).contains("Mit 2 geplanten Büro-Tagen wird das Ziel am Monatsende erreicht")</ID>
+    <ID>MaxLineLength:CalculateDashboardMetricsUseCaseTest.kt:CalculateDashboardMetricsUseCaseTest$timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30), location = WorkLocation.HOME_OFFICE))</ID>
+    <ID>MaxLineLength:CalculateDashboardMetricsUseCaseTest.kt:CalculateDashboardMetricsUseCaseTest$timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30), location = WorkLocation.OFFICE))</ID>
+    <ID>MaxLineLength:CalculateDashboardMetricsUseCaseTest.kt:CalculateDashboardMetricsUseCaseTest$workDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)</ID>
+    <ID>MaxLineLength:CalculateMonthTotalsUseCaseTest.kt:CalculateMonthTotalsUseCaseTest$TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalculateProjectedEndTimeUseCase.kt:CalculateProjectedEndTimeUseCase$val start = if (i == 0 &amp;&amp; !isBusinessTrip) CalculateDayWorkTimeUseCase.roundDownTo5Min(b.startTime) else b.startTime</ID>
+    <ID>MaxLineLength:CalculateProjectedEndTimeUseCaseTest.kt:CalculateProjectedEndTimeUseCaseTest$com.google.common.truth.Truth.assertWithMessage("formatWithBreakHint at $testTime").that(it.formatWithBreakHint()).isEqualTo("15:36")</ID>
+    <ID>MaxLineLength:CalculateProjectedEndTimeUseCaseTest.kt:CalculateProjectedEndTimeUseCaseTest$com.google.common.truth.Truth.assertWithMessage("hasPendingBreak at $testTime").that(it.hasPendingBreak).isFalse()</ID>
+    <ID>MaxLineLength:CalculateProjectedEndTimeUseCaseTest.kt:CalculateProjectedEndTimeUseCaseTest$com.google.common.truth.Truth.assertWithMessage("pendingBreakMinutes at $testTime").that(it.pendingBreakMinutes).isEqualTo(0L)</ID>
+    <ID>MaxLineLength:CalculateProjectedEndTimeUseCaseTest.kt:CalculateProjectedEndTimeUseCaseTest$com.google.common.truth.Truth.assertWithMessage("projectedEndTime at $testTime").that(it.projectedEndTime).isEqualTo(LocalTime.of(15, 36))</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(13, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$TimeBlock(id = 3, workDayId = 1, startTime = LocalTime.of(16, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$timeBlocks = listOf(TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE))</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$timeBlocks = listOf(TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.OFFICE))</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.HOME_OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.OFFICE, dayType = DayType.BUSINESS_TRIP)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.OFFICE, dayType = DayType.FLEX_DAY)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.OFFICE, dayType = DayType.SICK_DAY)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:CalendarEventMapperTest.kt:CalendarEventMapperTest$val workDay = WorkDay(id = 1, date = LocalDate.of(2026, 4, 5), location = WorkLocation.OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:CalendarSettingsDialogs.kt:"Keine Kalender gefunden. Bitte stelle sicher, dass auf diesem Gerät ein Kalenderkonto eingerichtet ist."</ID>
+    <ID>MaxLineLength:CalendarSettingsDialogs.kt:containerColor = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent</ID>
+    <ID>MaxLineLength:CalendarSettingsScreen.kt:ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:CalendarSettingsScreen.kt:SettingsSectionHeader("Wartung &amp; Aktionen", Icons.Default.DeleteSweep, MaterialTheme.colorScheme.tertiary)</ID>
+    <ID>MaxLineLength:CalendarSettingsScreen.kt:colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)</ID>
+    <ID>MaxLineLength:CalendarSettingsScreen.kt:return</ID>
+    <ID>MaxLineLength:CalendarSettingsScreen.kt:var prefixText by remember(settings.calendarEventPrefix) { mutableStateOf(settings.calendarEventPrefix) }</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$Log.d(TAG, "cleanupOrphanedMappings: removing orphan workDayId=${mapping.workDayId} calEventId=${mapping.calendarEventId}")</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$Log.d(TAG, "deleteGroupEventForWorkDay: deleted calEventId=${existing.calendarEventId}, group size=${groupMappings.size}")</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$Log.d(TAG, "syncWorkDay: id=${workDay.id} date=${workDay.date} type=${workDay.dayType} loc=${workDay.location} enabled=${settings.calendarSyncEnabled} calId=${settings.calendarId}")</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$Log.e(TAG, "syncAll: group exception for run starting ${run.first().date}: ${e::class.simpleName}: ${e.message}", e)</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$private suspend</ID>
+    <ID>MaxLineLength:CalendarSyncService.kt:CalendarSyncService$val eventId = insertMultiDayEventToCalendar(title, startMillis, endMillis, settings.calendarId, settings.calendarEventNoAlarm)</ID>
+    <ID>MaxLineLength:CircularWorkGaugeBitmapRenderer.kt:CircularWorkGaugeBitmapRenderer$*</ID>
+    <ID>MaxLineLength:CsvExportBehaviorSpec.kt:CsvExportBehaviorSpec$// Tag 1: Montag, 14.09.2026 - Arbeit im Büro von 08:00 bis 16:30 (8,5h brutto = 510 Min, 30 Min Pause, 480 Min netto)</ID>
+    <ID>MaxLineLength:CsvExportBehaviorSpec.kt:CsvExportBehaviorSpec$// Tag 2: Dienstag, 15.09.2026 - Arbeit im Home-Office von 09:00 bis 17:00 (8h brutto = 480 Min, 30 Min Pause, 450 Min netto)</ID>
+    <ID>MaxLineLength:CsvExportBehaviorSpec.kt:CsvExportBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:CurrentWeekCard.kt:text = "${TimeFormatters.formatWorkTime(currentWeek.workedMinutes)} / ${TimeFormatters.formatWorkTime(currentWeek.targetMinutes)}"</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.MaximumWorkHoursCapTest$// Given: Arbeitszeit &gt; 10 Stunden mit 660 Min Brutto (07:00–18:00) und 45 Min gesetzlicher Pause -&gt; 615 Min ungekapptes Netto</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.MaximumWorkHoursCapTest$@DisplayName("Arbeitszeit &gt; 10 Stunden (660 Min Brutto, 45 Min Pause) kappt Netto auf 600 Min und setzt exceedsMaxHours")</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.MaximumWorkHoursCapTest$@DisplayName("Arbeitszeit von 07:00 bis 18:45 mit 45 Min gesetzlicher Pause kappt Netto auf 600 Min und setzt exceedsMaxHours")</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.RoundingAndStatutoryBreakTest$@DisplayName("Ein Block von 09:10 bis 17:01 im Büro wird gerundet und zieht gesetzliche 30-Minuten-Mindestpause ab")</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.SplitWorkDayWithRealBreakTest$// And: Da reale Pause (130 Min) &gt;= gesetzliche Vorgabe (0 Min bei &lt;6h), kein zusätzlicher Pausenabzug -&gt; Netto = 340 Min (5:40)</ID>
+    <ID>MaxLineLength:DailyWorkBehaviorSpecificationTest.kt:DailyWorkBehaviorSpecificationTest.SplitWorkDayWithRealBreakTest$// Then: 5-Minuten-Rundung (Start auf 08:50 abgerundet, Ende auf 16:40 aufgerundet) -&gt; Brutto = 340 Min (5:40)</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:"Büro-Stundenanteil: ${TimeFormatters.formatPercent(quota.officePercent)} (Ziel: ${state.effectiveQuotaPercent}%)"</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:Icon(Icons.Default.ChevronLeft, contentDescription = "Vorheriger Monat", modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:Icon(Icons.Default.ChevronRight, contentDescription = "Nächster Monat", modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:if</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:text = "+${forecast.plannedOfficeDays} Büro / +${forecast.plannedHomeOfficeDays} HO geplant"</ID>
+    <ID>MaxLineLength:DashboardQuotaCard.kt:tint</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:DashboardViewModel$private val calculateAnalytics: CalculateAnalyticsUseCase = CalculateAnalyticsUseCase(CalculateDayWorkTimeUseCase(), calculateFlextime)</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:DashboardViewModel$private val calculateDashboardMetrics: CalculateDashboardMetricsUseCase = CalculateDashboardMetricsUseCase(CalculateDayWorkTimeUseCase())</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:DashboardViewModel$private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:DashboardViewModel$val actualQuota = calculateQuota(actualMonthDays, settings, yearMonth, qPercent, qDays, workTimeRules)</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:DashboardViewModel$val projectedQuota = calculateQuota(preparedMonthDays, settings, yearMonth, qPercent, qDays, workTimeRules)</ID>
+    <ID>MaxLineLength:DashboardViewModel.kt:VacationInfo$val canPayoutSpecialDays: Boolean get() = canModifySpecialVacationPayout &amp;&amp; !isSpecialPaidOut &amp;&amp; usedSpecialDays == 0 &amp;&amp; specialDays &gt; 0</ID>
+    <ID>MaxLineLength:DashboardViewModelBehaviorSpec.kt:DashboardViewModelBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:DashboardViewModelTest.kt:DashboardViewModelTest$assertThat(viewModel.uiState.value.selectedFlextimePeriod).isEqualTo(com.flex.domain.model.FlextimeChartPeriod.MONTH)</ID>
+    <ID>MaxLineLength:DashboardViewModelTest.kt:DashboardViewModelTest$assertThat(viewModel.uiState.value.selectedFlextimePeriod).isEqualTo(com.flex.domain.model.FlextimeChartPeriod.YEAR)</ID>
+    <ID>MaxLineLength:DashboardViewModelTest.kt:DashboardViewModelTest$fun</ID>
+    <ID>MaxLineLength:DashboardViewModelTest.kt:DashboardViewModelTest$whenever(calculateQuota(org.mockito.kotlin.argThat { size == 1 &amp;&amp; none { it.isPlanned } }, any(), any(), any(), any(), any())).thenReturn(actualQuota)</ID>
+    <ID>MaxLineLength:DashboardViewModelTest.kt:DashboardViewModelTest$whenever(calculateQuota(org.mockito.kotlin.argThat { size == 2 }, any(), any(), any(), any(), any())).thenReturn(projectedQuota)</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.ComprehensiveAllDayTypesIntegrationScenario$@DisplayName("GIVEN 9-Tage-Sequenz mit allen 7 DayTypes, THEN kumulieren Gleitzeit und Überstunden exakt gemäß Spezifikation")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.FlexDayScenario$@DisplayName("GIVEN DayType.FLEX_DAY, THEN volles Tagessoll (-426 min) wird von Gleitzeit abgezogen, Überstunden unverändert")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.FlexDayScenario$@DisplayName("GIVEN Startguthaben von +500 min Gleitzeit, WHEN Gleittag genommen, THEN verbleiben +74 min Gleitzeit")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.FlexDayScenario$@DisplayName("GIVEN zwei aufeinanderfolgende Gleittage, THEN wird zweimal das volle Tagessoll (-852 min) abgezogen")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.OvertimeDayScenario$@DisplayName("GIVEN DayType.OVERTIME_DAY ohne Überstundenguthaben, THEN volles Tagessoll (-426 min) wird vom Gleitzeitkonto abgezogen, Überstundenkonto bleibt 0")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.OvertimeDayScenario$@DisplayName("GIVEN Start-Überstunden von +600 min, WHEN Überstunden-Abbau-Tag, THEN Überstunden = +174 min und Gleitzeit unberührt")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.SaturdayBonusScenario$@DisplayName("GIVEN SATURDAY_BONUS mit 4h (240 min) Arbeit, THEN +240 min Gleitzeit (100%) und +120 min Überstunden (50%)")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.SaturdayBonusScenario$@DisplayName("GIVEN SATURDAY_BONUS mit 5.5h (330 min) Arbeit, THEN +330 min Gleitzeit und +165 min Überstunden (gerundet)")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.SickDayScenario$@DisplayName("GIVEN Wochentag mit DayType.SICK_DAY und 0 gebuchten Stunden, THEN neutrales Delta (0 min) für beide Konten")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.SickDayScenario$@DisplayName("GIVEN mehrere aufeinanderfolgende Krankheitstage, THEN bleiben alle Konten vollständig unverändert (0 Delta)")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.VacationScenario$@DisplayName("GIVEN Wochentag mit DayType.SPECIAL_VACATION und 0 gebuchten Stunden, THEN neutrales Delta (0 min)")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.VacationScenario$@DisplayName("GIVEN Wochentag mit DayType.VACATION und 0 gebuchten Stunden, THEN neutrales Delta (0 min) für Gleitzeit und Überstunden")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.VacationScenario$@DisplayName("GIVEN bestehende Startguthaben, WHEN Urlaubstag gebucht, THEN bleiben Gesamtkonten exakt unverändert")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.WorkOnWeekdaysScenario$@DisplayName("GIVEN Wochentag mit Tagessoll 426 min, WHEN 6h (360 min) gearbeitet, THEN -66 min Gleitzeit und 0 Überstunden")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.WorkOnWeekdaysScenario$@DisplayName("GIVEN Wochentag mit Tagessoll 426 min, WHEN 8h (480 min) gearbeitet, THEN +54 min Gleitzeit und 0 Überstunden")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.WorkOnWeekdaysScenario$@DisplayName("GIVEN Wochentag mit Tagessoll 426 min, WHEN exakt 7:06h (426 min) gearbeitet, THEN 0 min Gleitzeit-Delta")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.WorkOnWeekendScenario$@DisplayName("GIVEN Samstag mit DayType.WORK, WHEN 4h (240 min) gearbeitet, THEN volle +240 min Gleitzeit ohne Tagessollabzug")</ID>
+    <ID>MaxLineLength:DayTypeBehaviorSpecificationTest.kt:DayTypeBehaviorSpecificationTest.WorkOnWeekendScenario$@DisplayName("GIVEN Sonntag mit DayType.WORK, WHEN 3h (180 min) gearbeitet, THEN volle +180 min Gleitzeit ohne Tagessollabzug")</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:TimeBlock(id = index.toLong(), startTime = start, endTime = end, location = b.location, isDuration = false)</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:text = "Achtung: Zeitblöcke überlappen sich (${firstOverlap.first.startTime.format(fmt)}–${firstOverlap.first.endTime?.format(fmt)} und ${firstOverlap.second.startTime.format(fmt)}–${firstOverlap.second.endTime?.format(fmt)})!"</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:val</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:val effectiveLocation = if (dayType == DayType.BUSINESS_TRIP) WorkLocation.OFFICE else block.location</ID>
+    <ID>MaxLineLength:EditDayDialog.kt:val lastLocation = if (dayType == DayType.BUSINESS_TRIP) WorkLocation.OFFICE else (blocks.lastOrNull()?.location ?: WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$Then</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(20, 0), endTime = null, location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(7, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(7, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(7, 13), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(11, 30), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = null, location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 30), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = null, location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(10, 10), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(10, 15), endTime = LocalTime.of(12, 30), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(10, 15), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 15), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 29), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 30), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(12, 35), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 3, workDayId = 1, startTime = LocalTime.of(12, 15), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:EndzeitPrognoseE2ESpec.kt:EndzeitPrognoseE2ESpec$TimeBlock(id = 3, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SingleBlockDayScenario$TimeBlock(id = 1L, startTime = LocalTime.of(9, 10), endTime = LocalTime.of(17, 1), location = WorkLocation.OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SingleBlockDayScenario$assertThat(day1Lines.first()).isEqualTo("01.09.2026;Dienstag;Arbeit;Büro;09:10;17:01;7:55;0:30;7:25;7:06;+0:19;")</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$// Tagessumme: Typ "Gesamt", Ort "-", Start 08:30, Ende 17:00, Brutto 7:30, Pause 1:00, Netto 7:30, Soll 7:06, Diff +0:24, Notiz</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$@DisplayName("Gibt separate Blockzeilen mit jeweiligem Ort und eine neutrale Tagessummenzeile 'Gesamt' ohne dominanten Ort aus")</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$TimeBlock(id = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0), location = WorkLocation.HOME_OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$TimeBlock(id = 2L, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(14, 0), location = WorkLocation.OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$TimeBlock(id = 3L, startTime = LocalTime.of(15, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitLocationDayScenario$assertThat(day15Lines[2]).isEqualTo("15.09.2026;Dienstag;Gesamt;-;08:30;17:00;7:30;1:00;7:30;7:06;+0:24;Split-Tag mit Kundenmeeting")</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitShiftSameLocationScenario$TimeBlock(id = 1L, startTime = LocalTime.of(8, 51), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitShiftSameLocationScenario$TimeBlock(id = 2L, startTime = LocalTime.of(14, 10), endTime = LocalTime.of(16, 38), location = WorkLocation.HOME_OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:ExportBehaviorSpecificationTest.kt:ExportBehaviorSpecificationTest.SplitShiftSameLocationScenario$assertThat(day3Lines.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")</ID>
+    <ID>MaxLineLength:ExportNotificationHelperTest.kt:ExportNotificationHelperTest$channelMockConstruction</ID>
+    <ID>MaxLineLength:ExportNotificationHelperTest.kt:ExportNotificationHelperTest.FileNameResolutionTests$whenever(contentResolver.query(eq(uri), eq(arrayOf(OpenableColumns.DISPLAY_NAME)), isNull(), isNull(), isNull()))</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$canvas.drawText(formatDuration(data.totalNetMinutes), columnX(columns, netIdx, margin) + 2f, y + 9f, summaryPaint)</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$canvas.drawText(formatDuration(data.totalTargetMinutes), columnX(columns, targetIdx, margin) + 2f, y + 9f, summaryPaint)</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$private</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$sb.append("${row.date.format(dateFormatter)};$dayName;$typeLabel;$locLabel;$blockStartStr;$blockEndStr;$durStr;-;$durStr;-;-;\n")</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$sb.append("${row.date.format(dateFormatter)};$dayName;$typeLabel;$locationLabel;$startStr;$endStr;$grossStr;$breakStr;$netStr;$targetStr;$diffStr;$noteStr\n")</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$sb.append("${row.date.format(dateFormatter)};$dayName;Gesamt;-;$startStr;$endStr;$grossStr;$breakStr;$netStr;$targetStr;$diffStr;$noteStr\n")</ID>
+    <ID>MaxLineLength:ExportService.kt:ExportService$sb.append(";;;;;;;Gesamt;;${formatDuration(data.totalNetMinutes)};${formatDuration(data.totalTargetMinutes)};$totalDiffStr;\n")</ID>
+    <ID>MaxLineLength:ExportServiceTest.kt:ExportServiceTest$assertThat(csv).contains("01.04.2026;Mittwoch;Dienstgang / Dienstreise;Büro;07:00;19:00;12:00;0:00;12:00;7:06;+4:54;Dienstreise München")</ID>
+    <ID>MaxLineLength:ExportServiceTest.kt:ExportServiceTest$assertThat(csv).contains("02.04.2026;Donnerstag;Dienstgang / Dienstreise;Büro;08:00;18:00;10:00;1:00;9:00;7:06;+1:54;")</ID>
+    <ID>MaxLineLength:ExportServiceTest.kt:ExportServiceTest$assertThat(linesForDate.first()).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")</ID>
+    <ID>MaxLineLength:ExportServiceTest.kt:ExportServiceTest$fun</ID>
+    <ID>MaxLineLength:FederalStateTest.kt:FederalStateTest$assertThat(codes).containsAtLeast("BW", "BY", "BE", "BB", "HB", "HH", "HE", "MV", "NI", "NW", "RP", "SL", "SN", "ST", "SH", "TH")</ID>
+    <ID>MaxLineLength:FlexDayBehaviorSpec.kt:FlexDayBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:FlexDayBehaviorSpec.kt:FlexDayBehaviorSpec$When</ID>
+    <ID>MaxLineLength:FlexNavGraph.kt:label = { Text(screen.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) }</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$ActionButtonColorRole.ERROR_CONTAINER -&gt; GlanceTheme.colors.errorContainer to GlanceTheme.colors.onErrorContainer</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$ActionButtonColorRole.SECONDARY -&gt; GlanceTheme.colors.secondary to GlanceTheme.colors.onSecondary</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$ActionButtonColorRole.SECONDARY_CONTAINER -&gt; GlanceTheme.colors.secondaryContainer to GlanceTheme.colors.onSecondaryContainer</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidget.kt:FlexQuickActionsWidget.Companion$val isHomeActive = state.isClockRunning &amp;&amp; !state.isPaused &amp;&amp; state.currentLocation == WorkLocation.HOME_OFFICE</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromHome[2]) shouldBe ActionButtonColorRole.TERTIARY</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromHome[3]) shouldBe ActionButtonColorRole.ERROR_CONTAINER</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromOffice[0]) shouldBe ActionButtonColorRole.DEFAULT</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromOffice[1]) shouldBe ActionButtonColorRole.DEFAULT</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromOffice[2]) shouldBe ActionButtonColorRole.TERTIARY</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveButtonColorRole(buttonsFromOffice[3]) shouldBe ActionButtonColorRole.ERROR_CONTAINER</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveHorizontalTier(340.dp) shouldBe QuickActionsHorizontalTier.FULL_BAR_WITH_TIME</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveHorizontalTier(360.dp) shouldBe QuickActionsHorizontalTier.FULL_BAR_WITH_TIME</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveHorizontalTier(420.dp) shouldBe QuickActionsHorizontalTier.FULL_BAR_WITH_TIME</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveProgressFillWidth(FlexQuickActionsWidget.resolveDayProgress(60L, 0L)) shouldBe 0.dp</ID>
+    <ID>MaxLineLength:FlexQuickActionsWidgetSpec.kt:FlexQuickActionsWidgetSpec$FlexQuickActionsWidget.resolveStatusChipColorRole(testClockedOutState) shouldBe StatusChipColorRole.CLOCKED_OUT</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$// Gauge colours: classic green when selected, otherwise GlanceTheme (same roles as CircularWorkGauge)</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$else -&gt; WidgetTimeFormatters.formatHoursMinutes(remainingMin) to R.drawable.ic_widget_hourglass</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$if (state.netMinutesToday &gt; 0) "${WidgetTimeFormatters.formatMinutes(state.netMinutesToday)} Std." else "Kein Soll"</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$val isGoalReached = state.targetMinutesToday &gt; 0 &amp;&amp; state.netMinutesToday &gt;= state.targetMinutesToday</ID>
+    <ID>MaxLineLength:FlexWidget.kt:FlexWidget$val targetFormatted = if (state.targetMinutesToday &gt; 0) "von ${targetH}h ${targetM}min" else "Kein Soll"</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (_, textNarrow) = calculateProgressDetail(300L, 480L, isNarrow = true, isClockRunning = false, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (_, textNarrow) = calculateProgressDetail(300L, 480L, isNarrow = true, isClockRunning = true, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (_, textNarrow) = calculateProgressDetail(480L, 480L, isNarrow = true, isClockRunning = true, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (progress, textWide) = calculateProgressDetail(300L, 480L, isNarrow = false, isClockRunning = false, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (progress, textWide) = calculateProgressDetail(300L, 480L, isNarrow = false, isClockRunning = true, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlexWidgetBehaviorSpec.kt:FlexWidgetBehaviorSpec$val (progress, textWide) = calculateProgressDetail(480L, 480L, isNarrow = false, isClockRunning = true, projectedEndTime = LocalTime.of(16, 30))</ID>
+    <ID>MaxLineLength:FlextimeCalculationBehaviorSpec.kt:FlextimeCalculationBehaviorSpec$// Hamburgische Feiertage an Werktagen: 01.05. (Tag der Arbeit), 14.05. (Himmelfahrt), 25.05. (Pfingstmontag) = 3 Tage.</ID>
+    <ID>MaxLineLength:FlextimeChartCard.kt:"Keine Arbeitszeiten für ${state.selectedYearMonth.format(TimeFormatters.MONTH_YEAR_DE)} erfasst."</ID>
+    <ID>MaxLineLength:FlextimeChartCard.kt:color = (if (dashboardFlexNegative) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer).copy(alpha = 0.5f)</ID>
+    <ID>MaxLineLength:FlextimeChartCard.kt:color = if (dashboardFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:FlextimeChartCard.kt:tint = if (dashboardFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:FlextimeDetailsSheet.kt:text = "💡 Hinweis: Der Live-Saldo sinkt morgens um das Tagessoll und wächst mit jeder gearbeiteten Minute an."</ID>
+    <ID>MaxLineLength:FlextimeDetailsSheet.kt:text = "💡 Hinweis: Sobald die Arbeitszeiterfassung startet, wird das Tagessoll berücksichtigt und der Saldo wächst minütlich."</ID>
+    <ID>MaxLineLength:FlextimeThresholdWarningSpec.kt:FlextimeThresholdWarningSpec$FlextimeBalance.warningMessage(-1830L) shouldBe "Warnung: Gleitzeitsaldo liegt unter -25h (-5h 30m darunter)"</ID>
+    <ID>MaxLineLength:FlextimeThresholdWarningSpec.kt:FlextimeThresholdWarningSpec$FlextimeBalance.warningMessage(1560L) shouldBe "Hinweis: Gleitzeitsaldo liegt über +25h (+1h 0m darüber)"</ID>
+    <ID>MaxLineLength:FourDayWeekBehaviorSpec.kt:FourDayWeekBehaviorSpec$val dayBalance = calculateFlextime(listOf(fridayVacation), baseSettings, workTimeRules = listOf(fourDayRule))</ID>
+    <ID>MaxLineLength:FourDayWeekBehaviorSpec.kt:FourDayWeekBehaviorSpec$val monthBalance = calculateFlextime(listOf(fridayVacation), baseSettings, YearMonth.of(2026, 9), listOf(fourDayRule))</ID>
+    <ID>MaxLineLength:FullTimeBehaviorSpec.kt:FullTimeBehaviorSpec$val may2026 = YearMonth.of(2026, 5) // 31 Tage, 21 Mo–Fr Werktage, 3 gesetzliche Feiertage (1. Mai, Himmelfahrt, Pfingstmontag)</ID>
+    <ID>MaxLineLength:GeofenceComponents.kt:BadgeType.SUCCESS -&gt; MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer</ID>
+    <ID>MaxLineLength:GeofenceComponents.kt:BadgeType.WARNING -&gt; MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:GeofenceComponents.kt:text = "Damit das Ein- und Ausstempeln auch bei gesperrtem Bildschirm zuverlässig funktioniert, muss der Standort auf \"Immer erlauben\" stehen und die Akku-Optimierung für FleX deaktiviert sein."</ID>
+    <ID>MaxLineLength:GeofenceMapPreview.kt:Configuration.getInstance().load(context, context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE))</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:GeofenceBadge</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:if</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:if (geofenceEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:tint = if (geofenceEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon</ID>
+    <ID>MaxLineLength:GeofenceSettingsScreen.kt:val radius = geofenceRadius.replace(',', '.').toFloatOrNull() ?: settings.geofenceRadiusMeters</ID>
+    <ID>MaxLineLength:GlowBorder.kt:*</ID>
+    <ID>MaxLineLength:HeroCard.kt:borderGlowColor = if (isPos) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error</ID>
+    <ID>MaxLineLength:HeroCard.kt:color = if (currentFlexMin &lt; 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary</ID>
+    <ID>MaxLineLength:HeroCard.kt:contentDescription = if (officeSelected) "Arbeitsort: Büro (tippen für Home-Office)" else "Arbeitsort: Home-Office (tippen für Büro)"</ID>
+    <ID>MaxLineLength:HeroCard.kt:iconBgColor = if (isPos) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer</ID>
+    <ID>MaxLineLength:HeroCard.kt:iconTint = if (isPos) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer</ID>
+    <ID>MaxLineLength:HeroCard.kt:tint = if (isBlocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else color</ID>
+    <ID>MaxLineLength:HeroCard.kt:type == DayType.OVERTIME_DAY &amp;&amp; state.isOvertimeDayBlocked -&gt; "kein Überstundenguthaben vorhanden"</ID>
+    <ID>MaxLineLength:HeroCard.kt:type == DayType.OVERTIME_DAY &amp;&amp; state.overtimeDayTargetMinutes &lt;= 0 -&gt; "an diesem Tag kein Tagessoll"</ID>
+    <ID>MaxLineLength:HeroCard.kt:val currentFlexMin = (if (state.isClockRunning &amp;&amp; isToday) state.liveFlextimeBalance ?: state.flextimeBalance else state.flextimeBalance).totalMinutes</ID>
+    <ID>MaxLineLength:HeroCard.kt:val isSavedNonWork = savedDayType in nonWorkSaveTypes &amp;&amp; state.selectedDayType == savedDayType &amp;&amp; state.workDay.isPlanned != true</ID>
+    <ID>MaxLineLength:HeroCard.kt:valueColor = if (isPos) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error</ID>
+    <ID>MaxLineLength:HeroCard.kt:valueColor = if (remaining == 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface</ID>
+    <ID>MaxLineLength:HeroMetricCard.kt:if (subtitle.contains("&lt; -25h")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary</ID>
+    <ID>MaxLineLength:HomeScreen.kt:Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:HomeScreen.kt:description</ID>
+    <ID>MaxLineLength:HomeScreen.kt:state.selectedDayType in nonWorkDayTypes || (currentWorkDay != null &amp;&amp; currentWorkDay.dayType in nonWorkDayTypes)</ID>
+    <ID>MaxLineLength:HomeScreen.kt:text = "${state.timeBlocks.size} ${if (state.timeBlocks.size == 1) "Block" else "Blöcke"} • $timeSummary"</ID>
+    <ID>MaxLineLength:HomeScreen.kt:text = "Aufgewendet: ${TimeFormatters.formatWorkTime(state.overtimeDayUsedMinutes, omitZeroHours = true)}"</ID>
+    <ID>MaxLineLength:HomeScreen.kt:text = "Samstagsarbeit: Jede geleistete Stunde wird + 50% auf das Überstundenkonto angerechnet."</ID>
+    <ID>MaxLineLength:HomeScreen.kt:text = "Verbleibendes Überstunden-Guthaben: ${TimeFormatters.formatFlextimeBalance(state.overtimeDayRemainingMinutes)}"</ID>
+    <ID>MaxLineLength:HomeScreen.kt:text = "Überstunden-Gutschrift (50 %): ${TimeFormatters.formatWorkTime((netMinutes * 0.5).roundToLong(), omitZeroHours = true)}"</ID>
+    <ID>MaxLineLength:HomeScreen.kt:val defaultMinutes = if (state.dailyTargetMinutes &gt; 0) state.dailyTargetMinutes else state.settings.dailyWorkMinutes</ID>
+    <ID>MaxLineLength:HomeScreen.kt:val isSaved = currentWorkDay != null &amp;&amp; currentWorkDay.dayType == activeType &amp;&amp; !currentWorkDay.isPlanned</ID>
+    <ID>MaxLineLength:HomeScreen.kt:val typeColor = if (activeType == DayType.WORK) MaterialTheme.colorScheme.primary else activeUi.accentColor</ID>
+    <ID>MaxLineLength:HomeScreen.kt:viewModel.bookTimeBlock(block, startTime, endTime, if (isBusinessTrip) WorkLocation.OFFICE else location, isDuration)</ID>
+    <ID>MaxLineLength:HomeScreen.kt:viewModel.updateTimeBlock(block, startTime, endTime, if (isBusinessTrip) WorkLocation.OFFICE else location, isDuration)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeUiState$/** An overtime day needs a positive overtime balance and a daily target before the selected date. An existing overtime day stays selectable so it can be changed. */</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$TimeBlock(workDayId = workDayId, startTime = start, endTime = end, isDuration = true, location = effectiveLocation)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$block.copy(startTime = startTime, endTime = endTime, location = effectiveLocation, isDuration = isDuration)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$if</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$if (_uiState.value.selectedDayType == DayType.BUSINESS_TRIP || _uiState.value.workDay?.dayType == DayType.BUSINESS_TRIP) return</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$if (isBusinessTrip) calculateDayWorkTime(blocksForCalc, isBusinessTrip = true) else calculateDayWorkTime(blocksForCalc)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP || workDay?.dayType == DayType.BUSINESS_TRIP</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$overtimeDayTargetMinutes</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase()</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$selectedDateFlextimeBalance = if (it.selectedDate == today) liveFlextime else it.selectedDateFlextimeBalance</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val baseDayResult = if (isBusinessTrip) calculateDayWorkTime(timeBlocks, isBusinessTrip = true) else calculateDayWorkTime(timeBlocks)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val isBT = _uiState.value.selectedDayType == DayType.BUSINESS_TRIP || workDay?.dayType == DayType.BUSINESS_TRIP</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val isPaidOutBlocked = checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveFlextime = calculateFlextime(liveYearDays, snapshot?.todayYearSettings ?: Settings(), todayYearMonth, snapshotRules)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveMDays = monthDays.filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveMonthDays = snapshot?.monthDays.orEmpty().filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveWorkTime = if (isBusinessTrip) calculateDayWorkTime(blocksForCalc, isBusinessTrip = true) else calculateDayWorkTime(blocksForCalc)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveYDays = currentYearFlextimeDays.filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val liveYearDays = snapshot?.yearDays.orEmpty().filter { !it.isPlanned &amp;&amp; it.date != today } + listOf(todayWithNow)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val monthSettings = selectedYearSettings.copy(initialOvertimeMinutes = monthStartOvertime.toInt())</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val monthStartOvertime = calculateFlextime.overtimeBalanceAtStart(yearDays, selectedYearSettings, yearMonth, workTimeRules)</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$val result = if (isBusinessTrip) calculateDayWorkTime(blocksForCalc, isBusinessTrip = true) else calculateDayWorkTime(blocksForCalc)</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$coVerify { customRepo.saveWorkDay(match { it.dayType == DayType.SPECIAL_VACATION &amp;&amp; it.date == dateBeforeDeadline }) }</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$coVerify { workDayRepository.saveTimeBlock(match { it.id == 22L &amp;&amp; it.location == WorkLocation.HOME_OFFICE }) }</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$coVerify { workDayRepository.saveTimeBlock(match { it.id == 22L &amp;&amp; it.location == WorkLocation.OFFICE }) }</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance(overtimeMinutes = overtimeMinutes)</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$if</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$val initialDay = WorkDay(id = 1L, date = today, location = WorkLocation.OFFICE, timeBlocks = listOf(runningBlock))</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$val officeBlock = TimeBlock(id = 22L, workDayId = 1L, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(14, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$val runningBlock = TimeBlock(id = 10L, workDayId = 1L, startTime = LocalTime.of(9, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelBehaviorSpec.kt:HomeViewModelBehaviorSpec$whatsNewPreferences</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$TimeBlock(id = 1L, workDayId = 50L, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$fun</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val block = TimeBlock(id = 1L, workDayId = 44L, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val btBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val btDay = WorkDay(id = 1, date = today, location = WorkLocation.OFFICE, dayType = DayType.BUSINESS_TRIP, timeBlocks = listOf(btBlock))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val completedBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val completedBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val completedBlock = TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val durationBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 6), location = WorkLocation.OFFICE, isDuration = true)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val initialLive = DayWorkTimeResult(grossMinutes = 60, netMinutes = 60, breakMinutes = 0, exceedsMaxHours = false)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val liveResult = DayWorkTimeResult(grossMinutes = 120, netMinutes = 120, breakMinutes = 0, exceedsMaxHours = false)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 6), isDuration = true)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 6), location = WorkLocation.OFFICE, isDuration = true)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedBlock1 = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 6), location = WorkLocation.OFFICE, isDuration = true)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedBlock2 = TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(15, 6), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE, isDuration = true)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedDay = WorkDay(id = 1, date = today, location = WorkLocation.OFFICE, isPlanned = true, timeBlocks = listOf(plannedBlock))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val plannedDay = WorkDay(id = 1, date = today, location = WorkLocation.OFFICE, isPlanned = true, timeBlocks = listOf(plannedBlock1, plannedBlock2))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val runningBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(9, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val runningBlock = TimeBlock(id = 1L, workDayId = 55L, startTime = LocalTime.of(8, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val timeBlock2 = TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$val updatedLive = DayWorkTimeResult(grossMinutes = 90, netMinutes = 90, breakMinutes = 0, exceedsMaxHours = false)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$verify(checkBreakViolation, atLeastOnce()).invoke(org.mockito.kotlin.eq(blocks), any(), org.mockito.kotlin.eq(true))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$verify(workDayRepository).saveTimeBlock(durationBlock.copy(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE, isDuration = false))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$verify(workDayRepository).saveTimeBlock(durationBlock.copy(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE, isDuration = true))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$verify(workDayRepository).saveTimeBlock(plannedBlock.copy(startTime = LocalTime.of(8, 30), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE, isDuration = true))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$verify(workDayRepository).saveTimeBlock(plannedBlock.copy(startTime = LocalTime.of(8, 30), endTime = null, location = WorkLocation.HOME_OFFICE, isDuration = true))</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$viewModel.bookTimeBlock(plannedBlock1, LocalTime.of(8, 0), LocalTime.of(15, 6), WorkLocation.OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$viewModel.updateTimeBlock(durationBlock, LocalTime.of(8, 0), LocalTime.of(16, 0), WorkLocation.OFFICE, isDuration = false)</ID>
+    <ID>MaxLineLength:HomeViewModelTest.kt:HomeViewModelTest$whenever(getSettings()).thenReturn(flowOf(Settings(workTimerNotificationEnabled = true, breakWarningEnabled = true)))</ID>
+    <ID>MaxLineLength:HomeViewModelWorkTimeRuleTest.kt:HomeViewModelWorkTimeRuleTest$val augustRule = QuotaRule(id = 2, validFrom = YearMonth.of(2026, 8), officeQuotaPercent = 40, officeQuotaMinDays = 8)</ID>
+    <ID>MaxLineLength:HomeViewModelWorkTimeRuleTest.kt:HomeViewModelWorkTimeRuleTest$val januaryRule = QuotaRule(id = 1, validFrom = YearMonth.of(2026, 1), officeQuotaPercent = 40, officeQuotaMinDays = 6)</ID>
+    <ID>MaxLineLength:HomeViewModelWorkTimeRuleTest.kt:HomeViewModelWorkTimeRuleTest$workDays = setOf(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY, java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY)</ID>
+    <ID>MaxLineLength:MaxWorkHoursBehaviorSpec.kt:MaxWorkHoursBehaviorSpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(7, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:MaxWorkHoursBehaviorSpec.kt:MaxWorkHoursBehaviorSpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(19, 30), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:Migrations.kt:&lt;no name provided&gt;$"ALTER TABLE work_time_rules ADD COLUMN workDays TEXT NOT NULL DEFAULT 'MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY'"</ID>
+    <ID>MaxLineLength:Migrations.kt:&lt;no name provided&gt;$db.execSQL("ALTER TABLE settings ADD COLUMN calendarSyncTypes TEXT NOT NULL DEFAULT 'WORK,VACATION,SICK_DAY,FLEX_DAY,SPECIAL_VACATION,OVERTIME_DAY,SATURDAY_BONUS'")</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$day15Lines[2] shouldBe "15.09.2026;Dienstag;Gesamt;-;08:30;17:00;7:30;1:00;7:30;7:06;+0:24;Vormittag HO, Nachmittag Office"</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$val block1 = TimeBlock(id = 1, workDayId = 2, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$val block1 = TimeBlock(id = 1, workDayId = 3, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$val block2 = TimeBlock(id = 2, workDayId = 2, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(14, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$val block2 = TimeBlock(id = 2, workDayId = 3, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MixedDayExportBehaviorSpec.kt:MixedDayExportBehaviorSpec$val block3 = TimeBlock(id = 3, workDayId = 2, startTime = LocalTime.of(15, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MixedDayQuotaBehaviorSpec.kt:MixedDayQuotaBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:MixedDayQuotaBehaviorSpec.kt:MixedDayQuotaBehaviorSpec$When</ID>
+    <ID>MaxLineLength:MonthCalendarGrid.kt:(slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { width -&gt; -width / 2 } + fadeIn(tween(220)))</ID>
+    <ID>MaxLineLength:MonthCalendarGrid.kt:(slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { width -&gt; width / 2 } + fadeIn(tween(220)))</ID>
+    <ID>MaxLineLength:MonthCalendarGrid.kt:.</ID>
+    <ID>MaxLineLength:MonthCalendarGrid.kt:dayWorkDay.dayType in listOf(DayType.WORK, DayType.SATURDAY_BONUS, DayType.BUSINESS_TRIP, DayType.FLEX_DAY)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 101L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 10L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 11L, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 20L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 21L, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$TimeBlock(id = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30), location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$WorkDay(id = 2L, date = LocalDate.of(2026, 10, 2), dayType = DayType.WORK, location = WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$assertTrue(amoledRatio &gt;= 4.5, "AMOLED mode contrast for ${day.dayType} (${badge.label}) is $amoledRatio &lt; 4.5")</ID>
+    <ID>MaxLineLength:MonthEntriesHelperTest.kt:MonthEntriesHelperTest$assertTrue(lightRatio &gt;= 4.5, "Light mode contrast for ${day.dayType} (${badge.label}) is $lightRatio &lt; 4.5")</ID>
+    <ID>MaxLineLength:MonthExportDialog.kt:text = "Achtung: Überlappende Zeitblöcke am $datesText. Im Export können Arbeitszeiten fehlerhaft summiert sein."</ID>
+    <ID>MaxLineLength:MonthOverviewTile.kt:else -&gt; Triple("Abgeschlossen", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:MonthOverviewTile.kt:isCurrent -&gt; Triple("Aktuell", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)</ID>
+    <ID>MaxLineLength:MonthOverviewTile.kt:tile.isFuture -&gt; Triple("Zukunft", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)</ID>
+    <ID>MaxLineLength:MonthScreen.kt:color = (if (monthFlexNegative) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer).copy(alpha = 0.5f)</ID>
+    <ID>MaxLineLength:MonthScreen.kt:color = if (monthFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:MonthScreen.kt:imageVector = if (isPositive) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown</ID>
+    <ID>MaxLineLength:MonthScreen.kt:items</ID>
+    <ID>MaxLineLength:MonthScreen.kt:tint = if (monthFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.DailyDifferenceAndCumulativeFlextimeScenario$// 30.09.2026 (Mi): Netto 6:44h (404m) vs Soll 7:06h (426m) -&gt; Tag: -22m (-0:22), Kumulierter Monatsendsaldo: +124m (+2:04)</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.DailyDifferenceAndCumulativeFlextimeScenario$// WICHTIG: Kalender zeigt Tages-Minus (-86m / -1:26), Eintragsliste zeigt sowohl Tag (-86m) als auch Gesamt (+32m)!</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.DailyDifferenceAndCumulativeFlextimeScenario$@DisplayName("Ermittelt für jeden Tag die korrekte Tagesdifferenz zum Tagessoll und die kumulierte Gesamtgleitzeit")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.DailyDifferenceAndCumulativeFlextimeScenario$val dailyDelta = calculateFlextime(listOf(day), settings.copy(initialFlextimeMinutes = 0), null).totalMinutes</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$// Zeilenanzahl: 1 Kopfzeile + 29 Einzeltage + 3 Zeilen für 30.09. (2 Blöcke + Tagessumme) + 1 Monatssummenzeile = 34 Zeilen</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$@DisplayName("ExportService erzeugt bei Split-Tagen mit unterschiedlichen Orten Blockzeilen und Tagessumme ohne dominanten Ort")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$assertThat(exportData.totalTargetMinutes).isEqualTo(September2026ExportFixture.EXPECTED_MONTHLY_TARGET_MINUTES)</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$assertThat(generatedLines.first()).isEqualTo("Datum;Tag;Typ;Ort;Start;Ende;Brutto;Pause;Netto;Soll;Differenz;Notiz")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$assertThat(generatedLines[1]).isEqualTo("01.09.2026;Dienstag;Arbeit;Büro;09:10;17:01;7:55;0:30;7:25;7:06;+0:19;")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$assertThat(generatedLines[32]).isEqualTo("30.09.2026;Mittwoch;Gesamt;-;09:02;16:31;6:44;0:51;6:44;7:06;-0:22;")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.ExportDataPreparationAndCsvRoundtripScenario$assertThat(generatedLines[3]).isEqualTo("03.09.2026;Donnerstag;Arbeit;HO;08:51;16:38;5:40;2:10;5:40;7:06;-1:26;")</ID>
+    <ID>MaxLineLength:MonthSummarySpecificationTest.kt:MonthSummarySpecificationTest.QuotaEvaluationScenario$val officeDaysPercentage = (quotaStatus.officeDays.toDouble() / (quotaStatus.officeDays + quotaStatus.homeOfficeDays)) * 100</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$if</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$private val calculateDailyOvertimeTimeline: CalculateDailyOvertimeTimelineUseCase = CalculateDailyOvertimeTimelineUseCase(calculateFlextime)</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase()</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$val monthlyFlextime = calculateFlextime(daysForCalc, effectiveSettings.copy(initialFlextimeMinutes = 0, initialOvertimeMinutes = monthStartOvertime.toInt()), month, workTimeRules)</ID>
+    <ID>MaxLineLength:MonthViewModel.kt:MonthViewModel$val net = if (isBT) calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true).netMinutes else calculateDayWorkTime(day.timeBlocks).netMinutes</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$every { checkBreakViolation(any(), any()) } returns com.flex.domain.model.BreakCheckResult(emptyList(), skipped = false)</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$every { workDayRepository.getWorkDaysForYear(any()) } answers { flowOf(yearWorkDays[firstArg&lt;Int&gt;()] ?: emptyList()) }</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$val existingBlock = TimeBlock(id = 101L, workDayId = 42L, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(17, 0))</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$val existingBlock = TimeBlock(id = 99L, workDayId = 7L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0))</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$val existingDay = WorkDay(id = 42L, date = date, location = WorkLocation.OFFICE, timeBlocks = listOf(existingBlock))</ID>
+    <ID>MaxLineLength:MonthViewModelBehaviorSpec.kt:MonthViewModelBehaviorSpec$val existingDay = WorkDay(id = 7L, date = targetDate, location = WorkLocation.OFFICE, timeBlocks = listOf(existingBlock))</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$com.flex.domain.model.TimeBlock(id = 1, workDayId = 1, startTime = java.time.LocalTime.of(8, 0), endTime = java.time.LocalTime.of(16, 0))</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$fun</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$timeBlocks = listOf(TimeBlockInput(LocalTime.of(9, 0), LocalTime.of(17, 0), WorkLocation.OFFICE, isDuration = false))</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$val day1 = com.flex.domain.model.WorkDay(id = 1, date = date1, location = com.flex.domain.model.WorkLocation.OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$val day2 = com.flex.domain.model.WorkDay(id = 2, date = date2, location = com.flex.domain.model.WorkLocation.HOME_OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$val existingTimeBlock = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0))</ID>
+    <ID>MaxLineLength:MonthViewModelTest.kt:MonthViewModelTest$val timeBlock2 = TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 0), endTime = LocalTime.of(17, 0))</ID>
+    <ID>MaxLineLength:NotificationActionActivityTest.kt:NotificationActionActivityTest$assertThat(NotificationActionActivity.ACTION_SHARE_EXPORT).isEqualTo("com.flex.notification.ACTION_SHARE_EXPORT")</ID>
+    <ID>MaxLineLength:ObserveYearContextUseCaseTest.kt:ObserveYearContextUseCaseTest$fun</ID>
+    <ID>MaxLineLength:ObserveYearContextUseCaseTest.kt:ObserveYearContextUseCaseTest$timeBlocks = listOf(TimeBlock(workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), location = WorkLocation.OFFICE))</ID>
+    <ID>MaxLineLength:OfficeQuotaCard.kt:tint = if (isMet) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary</ID>
+    <ID>MaxLineLength:OfficeQuotaCard.kt:valueText = "${TimeFormatters.formatWorkTime(officeMinutes).replace(" ", "\u00A0")} / ${TimeFormatters.formatWorkTime(requiredOfficeMinutes).replace(" ", "\u00A0")}"</ID>
+    <ID>MaxLineLength:OnboardingScreen.kt:description = "Passe Arbeitszeit, Urlaub, Büro-Quote und mehr in den Einstellungen an. Zum Jahreswechsel hilft dir ein Assistent beim Übertragen von Resturlaub und Flextime. Automatische Backups sichern deine Daten regelmäßig."</ID>
+    <ID>MaxLineLength:OnboardingScreen.kt:description = "Plane deine Büro- und Homeoffice-Tage im Voraus, behalte deine Büro-Quote im Blick und synchronisiere deine Arbeitstage automatisch mit deinem Gerätekalender."</ID>
+    <ID>MaxLineLength:OnboardingScreen.kt:description = "Richte Geofencing oder WLAN-Erkennung ein – FleX stempelt dich dann automatisch ein und aus. Eine Pausenwarnung erinnert dich nach 6 Stunden. Beides aktivierbar in den Einstellungen."</ID>
+    <ID>MaxLineLength:OnboardingScreen.kt:description = "Sieh auf einen Blick wie viel Flextime du angesammelt hast und wie dein Monat läuft. Exportiere deine Daten als CSV, JSON, PDF oder ICS-Kalenderdatei."</ID>
+    <ID>MaxLineLength:OnboardingScreen.kt:description = "Tippe auf den Button auf dem Heute-Screen um deinen Arbeitstag zu starten und zu beenden. Solange du eingestempelt bist, zeigt eine Benachrichtigung die laufende Arbeitszeit – mit direktem Ausstempel-Button. Tippe auf das angezeigte Datum, um direkt zu einem beliebigen Tag zu springen."</ID>
+    <ID>MaxLineLength:PackageInstallerStatusReceiver.kt:PackageInstallerStatusReceiver$PackageInstaller.STATUS_FAILURE_CONFLICT -&gt; "Update fehlgeschlagen: Die Signatur der App stimmt nicht mit der installierten Version überein."</ID>
+    <ID>MaxLineLength:PackageInstallerStatusReceiver.kt:PackageInstallerStatusReceiver$PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -&gt; "Update fehlgeschlagen: Die Version ist mit diesem Gerät nicht kompatibel."</ID>
+    <ID>MaxLineLength:PackageInstallerStatusReceiver.kt:PackageInstallerStatusReceiver$PackageInstaller.STATUS_FAILURE_STORAGE -&gt; "Update fehlgeschlagen: Nicht genügend freier Speicherplatz."</ID>
+    <ID>MaxLineLength:PlanningCalendarSection.kt:"Soll-Zeiten von $plannedCount geplanten Tagen für $monthName an die aktuelle Arbeitszeit-Regel anpassen?"</ID>
+    <ID>MaxLineLength:PlanningCalendarSection.kt:Modifier.diagonalHatch(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))</ID>
+    <ID>MaxLineLength:PlanningCalendarSection.kt:color = (if (planningFlexNegative) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer).copy(alpha = 0.5f)</ID>
+    <ID>MaxLineLength:PlanningCalendarSection.kt:color = if (planningFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:PlanningCalendarSection.kt:tint = if (planningFlexNegative) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer</ID>
+    <ID>MaxLineLength:PlanningScreen.kt:text = { Text("Monate", fontWeight = if (pagerState.currentPage == 1) FontWeight.Bold else FontWeight.Normal) }</ID>
+    <ID>MaxLineLength:PlanningScreen.kt:text = { Text("Planung", fontWeight = if (pagerState.currentPage == 0) FontWeight.Bold else FontWeight.Normal) }</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$TimeBlock(workDayId = workDayId, startTime = start, endTime = end, isDuration = true, location = existing?.location ?: WorkLocation.HOME_OFFICE)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$TimeBlock(workDayId = workDayId, startTime = start, endTime = end, isDuration = true, location = location)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$if</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$private val calculateDailyOvertimeTimeline: CalculateDailyOvertimeTimelineUseCase = CalculateDailyOvertimeTimelineUseCase(calculateFlextime)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase()</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$return syncPlannedDaysWithWorkTimeRuleUseCase.countAffectedPlannedDays(_selectedMonth.value, _selectedMonth.value)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$val canSync = syncPlannedDaysWithWorkTimeRuleUseCase.canSyncPlannedDays(days, month, workTimeRules, settings)</ID>
+    <ID>MaxLineLength:PlanningViewModel.kt:PlanningViewModel$val officeDays = days.count { (it.dayType == DayType.WORK &amp;&amp; it.location == WorkLocation.OFFICE) || it.dayType == DayType.BUSINESS_TRIP }</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$.</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$every { syncPlannedDaysWithWorkTimeRuleUseCase.detectPreviousDailyMinutes(any(), any(), any(), any()) }</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$every { workDayRepository.getWorkDaysForYear(any()) } answers { flowOf(yearWorkDays[firstArg&lt;Int&gt;()] ?: emptyList()) }</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$timeBlocks = listOf(TimeBlock(id = 1L, workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$timeBlocks = listOf(TimeBlock(id = 2L, workDayId = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:PlanningViewModelBehaviorSpec.kt:PlanningViewModelBehaviorSpec$val rule = com.flex.domain.model.WorkTimeRule(id = 1L, validFrom = nextMonth, dailyWorkMinutes = 480, monthlyWorkMinutes = 9600)</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$fun</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$realSyncUseCase.canSyncPlannedDays(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$realSyncUseCase.detectPreviousDailyMinutes(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day1 = WorkDay(id = 1, date = selectedMonth.atDay(1), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb480))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day1 = WorkDay(id = 1, date = selectedMonth.atDay(2), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb426))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day1 = WorkDay(id = 1, date = selectedMonth.atDay(2), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb480))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day2 = WorkDay(id = 2, date = selectedMonth.atDay(2), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb480))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day2 = WorkDay(id = 2, date = selectedMonth.atDay(3), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb240))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day3 = WorkDay(id = 3, date = selectedMonth.atDay(3), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb480))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$val day4 = WorkDay(id = 4, date = selectedMonth.atDay(4), isPlanned = true, dayType = DayType.WORK, location = WorkLocation.OFFICE, timeBlocks = listOf(tb360))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$whenever(syncPlannedDaysWithWorkTimeRuleUseCase.canSyncPlannedDays(any(), any(), any(), any()))</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$whenever(syncPlannedDaysWithWorkTimeRuleUseCase.countAffectedPlannedDays(selectedMonth, selectedMonth)).thenReturn(8)</ID>
+    <ID>MaxLineLength:PlanningViewModelTest.kt:PlanningViewModelTest$whenever(syncPlannedDaysWithWorkTimeRuleUseCase.detectPreviousDailyMinutes(any(), any(), any(), any()))</ID>
+    <ID>MaxLineLength:PrepareExportDataUseCase.kt:PrepareExportDataUseCase$val</ID>
+    <ID>MaxLineLength:PrepareExportDataUseCaseTest.kt:PrepareExportDataUseCaseTest$fun</ID>
+    <ID>MaxLineLength:QuickSettingsTileService.kt:QuickSettingsTileService$val blocks = workDay.timeBlocks.map { if (it.endTime == null) it.copy(endTime = LocalTime.now(clock)) else it }</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.BusinessTripQuotaScenarios$// Given: Ein Dienstgang am 21.07.2026 von 09:00 bis 17:32 (8:32 brutto = 512 min, 30 min Pause -&gt; 482 min netto = 8:02h)</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.BusinessTripQuotaScenarios$// Wenn 5-Min-Rundung fälschlicherweise greifen würde, wäre 17:32 auf 17:35 gerundet worden (515 min brutto, +3 min Differenz).</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.BusinessTripQuotaScenarios$@DisplayName("Dienstreise mit ungeraden Zeiten wird für die Büro-Quote minutengenau ohne 5-Minuten-Rundung erfasst")</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.MinimumDaysQuotaScenarios$workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.HOME_OFFICE, minutes = 426))</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.MinimumDaysQuotaScenarios$workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.NeutralDayAdjustmentScenarios$@DisplayName("Urlaub (DayType VACATION): 5 Tage Urlaub reduzieren Monatssoll von 8520 auf 6390 min -&gt; 40% Quote nicht benachteiligt")</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.NeutralDayAdjustmentScenarios$workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.PercentQuotaScenarios$workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.HOME_OFFICE, minutes = 426))</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.PercentQuotaScenarios$workDays.add(createFullDay(date = LocalDate.of(2026, 9, day), location = WorkLocation.OFFICE, minutes = 426))</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.SplitLocationScenarios$@DisplayName("Fall C: Exakter Gleichstand (4h HO, 4h Büro) -&gt; Büro erhält Vorrang (officeDays = 1, homeOfficeDays = 0)")</ID>
+    <ID>MaxLineLength:QuotaBehaviorSpecificationTest.kt:QuotaBehaviorSpecificationTest.SplitLocationScenarios$fun</ID>
+    <ID>MaxLineLength:QuotaDialog.kt:border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary) else null</ID>
+    <ID>MaxLineLength:QuotaDialog.kt:color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:QuotaDialog.kt:color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh</ID>
+    <ID>MaxLineLength:QuotaRuleDialog.kt:isError = monthText.isNotEmpty() &amp;&amp; (parsedMonth == null || parsedMonth &lt; 1 || parsedMonth &gt; 12)</ID>
+    <ID>MaxLineLength:QuotaRuleDialog.kt:isError = percentText.isNotEmpty() &amp;&amp; (parsedPercent == null || parsedPercent &lt; 0 || parsedPercent &gt; 100)</ID>
+    <ID>MaxLineLength:QuotaRuleDialog.kt:isError = yearText.length == 4 &amp;&amp; (parsedYear == null || parsedYear &lt; 2000 || parsedYear &gt; 2100)</ID>
+    <ID>MaxLineLength:QuotaRuleDialog.kt:val isFormValid = isDateValid &amp;&amp; parsedPercent != null &amp;&amp; parsedPercent in 0..100 &amp;&amp; parsedDays != null &amp;&amp; parsedDays in 0..31</ID>
+    <ID>MaxLineLength:QuotaRulesBehaviorSpec.kt:QuotaRulesBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:QuotaViewModelTest.kt:QuotaViewModelTest$WorkDay(id = 2, date = TestDates.FRIDAY.minusDays(29), location = WorkLocation.HOME_OFFICE, isPlanned = false)</ID>
+    <ID>MaxLineLength:QuotaViewModelTest.kt:QuotaViewModelTest$WorkDay(id = 3, date = TestDates.FRIDAY.minusDays(8), dayType = DayType.SPECIAL_VACATION, isPlanned = false)</ID>
+    <ID>MaxLineLength:RoundingBehaviorSpec.kt:RoundingBehaviorSpec$TimeBlock(workDayId = 1, startTime = LocalTime.of(13, 2), endTime = LocalTime.of(16, 38), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:RoundingBehaviorSpec.kt:RoundingBehaviorSpec$TimeBlock(workDayId = 1, startTime = LocalTime.of(7, 13), endTime = LocalTime.of(18, 47), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:RoundingBehaviorSpec.kt:RoundingBehaviorSpec$TimeBlock(workDayId = 1, startTime = LocalTime.of(8, 51), endTime = LocalTime.of(12, 1), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:September2026ExportFixture.kt:September2026ExportFixture$// 30.09.2026: Mi, Misch-Tag Büro &amp; HO, 09:02–16:31 (2 Blöcke: Büro 09:02–15:00, HO 15:51–16:31, 0:51h Pause, Brutto 6:44, Netto 6:44)</ID>
+    <ID>MaxLineLength:Settings.kt:Settings$val calendarSyncTypes: String = "WORK,BUSINESS_TRIP,VACATION,SICK_DAY,FLEX_DAY,SPECIAL_VACATION,OVERTIME_DAY,SATURDAY_BONUS"</ID>
+    <ID>MaxLineLength:SettingsDialogs.kt:color = if (enabled) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f)</ID>
+    <ID>MaxLineLength:SettingsDialogs.kt:contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)</ID>
+    <ID>MaxLineLength:SettingsDialogs.kt:onUpdateSettings(settings.copy(annualVacationDays = a, carryOverVacationDays = c, specialVacationDays = s))</ID>
+    <ID>MaxLineLength:SettingsEntity.kt:SettingsEntity$val calendarSyncTypes: String = "WORK,BUSINESS_TRIP,VACATION,SICK_DAY,FLEX_DAY,SPECIAL_VACATION,OVERTIME_DAY,SATURDAY_BONUS"</ID>
+    <ID>MaxLineLength:SettingsRepositoryImplMappingTest.kt:SettingsRepositoryImplMappingTest$defaultStartTime = runCatching { java.time.LocalTime.parse(defaultStartTime) }.getOrDefault(java.time.LocalTime.of(8, 0))</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:if (update != null) pendingUpdate = update else activeDialog = SettingsDialogType.NO_UPDATE</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:item { SettingsSectionHeader("Benachrichtigungen", Icons.Default.Notifications, MaterialTheme.colorScheme.secondary) }</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:item { SettingsSectionHeader("Urlaub &amp; Gleitzeit", Icons.Default.BeachAccess, MaterialTheme.colorScheme.primary) }</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:subtitle = "${settings.annualVacationDays} Jahrestage · ${settings.carryOverVacationDays} Übertrag · ${settings.specialVacationDays} Sonder"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:subtitle = if (quotaRules.isEmpty()) "Keine Regeln – Standard gilt" else "${quotaRules.size} ${if (quotaRules.size == 1) "Regel" else "Regeln"} aktiv"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:subtitle = if (settings.geofenceEnabled) "Aktiviert · ${settings.geofenceAddress.ifBlank { "Kein Standort" }}" else "Deaktiviert"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:subtitle = if (settings.wifiAutoStampEnabled) "Aktiviert · ${settings.wifiSsid.ifBlank { "Kein WLAN" }}" else "Deaktiviert"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:subtitle = if (workTimeRules.isEmpty()) "Keine Regeln – Standard gilt" else "${workTimeRules.size} ${if (workTimeRules.size == 1) "Regel" else "Regeln"} aktiv"</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:viewModel.updateSettings(settings.copy(workTimerNotificationEnabled = !settings.workTimerNotificationEnabled))</ID>
+    <ID>MaxLineLength:SettingsViewModelBehaviorSpec.kt:SettingsViewModelBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:SettingsViewModelTest.kt:SettingsViewModelTest$val expectedResult = SyncPlannedDaysResult(updatedDaysCount = 5, removedDaysCount = 1, untouchedCustomDaysCount = 2)</ID>
+    <ID>MaxLineLength:SettingsViewModelTest.kt:SettingsViewModelTest$whenever(syncPlannedDaysWithWorkTimeRuleUseCase.syncRange(any(), anyOrNull(), any(), anyOrNull())).thenReturn(expectedResult)</ID>
+    <ID>MaxLineLength:SpecialVacationDialogs.kt:Text("Du hast noch $plannedSpecialDays Sonderurlaubstage im Kalender geplant. Beim Auszahlen werden diese gelöscht und alle 5 Tage als ausgezahlt markiert. Möchtest du fortfahren?")</ID>
+    <ID>MaxLineLength:SpecialVacationDialogs.kt:Text("Möchtest du alle 5 Tage Sonderurlaub für $selectedYear auszahlen lassen? Sie stehen danach nicht mehr im Kalender zur Verfügung.")</ID>
+    <ID>MaxLineLength:SpecialVacationDialogs.kt:Text("Möchtest du die Auszahlung des Sonderurlaubs für $selectedYear widerrufen? Die 5 Tage stehen dir anschließend wieder im Kalender zur Verfügung.")</ID>
+    <ID>MaxLineLength:SpecialVacationDialogs.kt:text = "Davon ${vacationInfo.plannedSpecialDays} Tage geplant, ${vacationInfo.usedSpecialDays} genommen"</ID>
+    <ID>MaxLineLength:SyncPlannedDaysResultTest.kt:SyncPlannedDaysResultTest$assertThat(result.formatFeedbackMessage()).isEqualTo("4 Tage an Regel angepasst, 2 gelöscht (1 individuelle beibehalten)")</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$TimeBlock(id = 10L, workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true)</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$TimeBlock(id = 10L, workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true)</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$TimeBlock(id = 20L, workDayId = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), isDuration = true)</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$TimeBlock(id = 20L, workDayId = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true)</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$fun</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$timeBlocks = listOf(TimeBlock(id = 10L, workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0)))</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$timeBlocks = listOf(TimeBlock(id = 10L, workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$timeBlocks = listOf(TimeBlock(id = 20L, workDayId = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true))</ID>
+    <ID>MaxLineLength:SyncPlannedDaysWithWorkTimeRuleUseCaseTest.kt:SyncPlannedDaysWithWorkTimeRuleUseCaseTest$val existingBlock = TimeBlock(id = 20L, workDayId = 2L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 0), isDuration = true)</ID>
+    <ID>MaxLineLength:TimeBlockEntryDialog.kt:text = "⚠ Überlappt mit bestehendem Zeitblock (${overlappingBlock.startTime.format(TimeFormatters.TIME_HH_MM)} – ${overlappingBlock.endTime?.format(TimeFormatters.TIME_HH_MM) ?: "laufend"})"</ID>
+    <ID>MaxLineLength:TimeBlockManagementBehaviorSpec.kt:TimeBlockManagementBehaviorSpec$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 52), endTime = LocalTime.of(12, 1), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:TimeBlockManagementBehaviorSpec.kt:TimeBlockManagementBehaviorSpec$TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(13, 3), endTime = LocalTime.of(16, 38), location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:TimeBlockManagementBehaviorSpec.kt:TimeBlockManagementBehaviorSpec$val d1 = TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), isDuration = true, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:TimeBlockManagementBehaviorSpec.kt:TimeBlockManagementBehaviorSpec$val d2 = TimeBlock(id = 2, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), isDuration = true, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:TimeFormattersTest.kt:TimeFormattersTest$assertThat(TimeFormatters.formatHoursDecimal(450)).isEqualTo("7.5 h".replace('.', java.text.DecimalFormatSymbols.getInstance().decimalSeparator))</ID>
+    <ID>MaxLineLength:TimeFormattersTest.kt:TimeFormattersTest$assertThat(TimeFormatters.formatPercent(62.5)).isEqualTo("62.5%".replace('.', java.text.DecimalFormatSymbols.getInstance().decimalSeparator))</ID>
+    <ID>MaxLineLength:TimelineBlockItem.kt:imageVector = if (block.location == WorkLocation.OFFICE) Icons.Default.Business else Icons.Default.Home</ID>
+    <ID>MaxLineLength:UpdateCheckerTest.kt:UpdateCheckerTest$downloadUrl: String = "https://github.com/alxndrbauer/FleX/releases/download/v2.1.0-beta.1/flex-v2.1.0-beta.1.apk"</ID>
+    <ID>MaxLineLength:VacationDialog.kt:val isAnnualValid = annualText.isNotBlank() &amp;&amp; (annualText.toIntOrNull() != null) &amp;&amp; (annualText.toIntOrNull() ?: -1) in 0..365</ID>
+    <ID>MaxLineLength:VacationDialog.kt:val isCarryOverValid = carryOverText.isNotBlank() &amp;&amp; (carryOverText.toIntOrNull() != null) &amp;&amp; (carryOverText.toIntOrNull() ?: -1) in 0..365</ID>
+    <ID>MaxLineLength:VacationDialog.kt:val isSpecialValid = specialText.isNotBlank() &amp;&amp; (specialText.toIntOrNull() != null) &amp;&amp; (specialText.toIntOrNull() ?: -1) in 0..365</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:color = if (!current.isNullOrBlank()) Color(0xFF34A853) else MaterialTheme.colorScheme.outline</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:color = if (!current.isNullOrBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:containerColor = if (isActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:contentColor = if (isActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:if (wifiEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:text = "Android erfordert ab Version 8.1 Zugriff auf den Standort, um den WLAN-Namen (SSID) im Hintergrund zu ermitteln.\n\nSollte \"&lt;unknown ssid&gt;\" angezeigt werden, stelle sicher, dass die Standortdienste deines Geräts aktiviert sind."</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:text = if (!current.isNullOrBlank()) "Verbunden: $current" else "Kein WLAN aktiv erkannt"</ID>
+    <ID>MaxLineLength:WifiSettingsScreen.kt:tint = if (wifiEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:WorkDayListItem.kt:if</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$WorkDayEntity(id = 50L, date = "2025-08-04", location = "OFFICE", dayType = "BUSINESS_TRIP", isPlanned = false)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$WorkDayEntity(id = d.toLong(), date = "2025-07-${d.toString().padStart(2, '0')}", location = "OFFICE", dayType = "VACATION", isPlanned = false)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$listOf(TimeBlockEntity(id = 1L, workDayId = 50L, startTime = "08:00", endTime = "16:00", isDuration = true))</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$listOf(TimeBlockEntity(id = 1L, workDayId = 50L, startTime = "08:00", endTime = "20:00", isDuration = true))</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$listOf(WorkDayEntity(id = 50L, date = "2025-08-04", location = "OFFICE", dayType = "BUSINESS_TRIP", isPlanned = false))</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val newDay = WorkDay(id = 0L, date = LocalDate.of(2026, 4, 7), location = WorkLocation.OFFICE, dayType = DayType.SPECIAL_VACATION)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val newDay = WorkDay(id = 0L, date = LocalDate.of(2026, 4, 8), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val newDay = WorkDay(id = 0L, date = LocalDate.of(2026, 4, 9), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val settings = Settings(calendarSyncEnabled = true, calendarId = 42L, calendarSyncTypes = "VACATION,SPECIAL_VACATION")</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val workDay = WorkDay(id = 0L, date = LocalDate.of(2026, 4, 7), location = WorkLocation.OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val workDay = WorkDay(id = 2L, date = LocalDate.of(2026, 4, 10), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val workDay = WorkDay(id = 2L, date = LocalDate.of(2026, 4, 8), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val workDay = WorkDay(id = 3L, date = LocalDate.of(2026, 4, 7), location = WorkLocation.OFFICE, dayType = DayType.WORK)</ID>
+    <ID>MaxLineLength:WorkDayRepositoryImplTest.kt:WorkDayRepositoryImplTest$val workDay = WorkDay(id = 5L, date = LocalDate.of(2026, 4, 9), location = WorkLocation.OFFICE, dayType = DayType.VACATION)</ID>
+    <ID>MaxLineLength:WorkSessionCoordinatorTest.kt:WorkSessionCoordinatorTest$fun</ID>
+    <ID>MaxLineLength:WorkTimeDialog.kt:color = if (canApply) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)</ID>
+    <ID>MaxLineLength:WorkTimeDialog.kt:color = if (canApply) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f)</ID>
+    <ID>MaxLineLength:WorkTimeDialog.kt:val isMinutesValid = minutes.isNotBlank() &amp;&amp; (minutes.toIntOrNull() != null) &amp;&amp; (minutes.toIntOrNull() ?: -1) in 0..59</ID>
+    <ID>MaxLineLength:WorkTimeRule.kt:/** Returns the daily work target in minutes for [date] from the active rule, or [Settings.dailyWorkMinutes] if none applies. */</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = dailyHoursText.isNotEmpty() &amp;&amp; (parsedDailyH == null || parsedDailyH &lt; 0 || parsedDailyH &gt; 24)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = dailyMinutesText.isNotEmpty() &amp;&amp; (parsedDailyM == null || parsedDailyM &lt; 0 || parsedDailyM &gt; 59)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = monthText.isNotEmpty() &amp;&amp; (parsedMonth == null || parsedMonth &lt; 1 || parsedMonth &gt; 12)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = monthlyHoursText.isNotEmpty() &amp;&amp; (parsedMonthlyH == null || parsedMonthlyH &lt; 0 || parsedMonthlyH &gt; 744)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = monthlyMinutesText.isNotEmpty() &amp;&amp; (parsedMonthlyM == null || parsedMonthlyM &lt; 0 || parsedMonthlyM &gt; 59)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:isError = yearText.length == 4 &amp;&amp; (parsedYear == null || parsedYear &lt; 2000 || parsedYear &gt; 2100)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:selectedDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)</ID>
+    <ID>MaxLineLength:WorkTimeRuleDialog.kt:val isMoDo = selectedDays.size == 4 &amp;&amp; listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY).all { it in selectedDays }</ID>
+    <ID>MaxLineLength:WorkTimeRuleIntegrationBehaviorSpec.kt:WorkTimeRuleIntegrationBehaviorSpec$Then</ID>
+    <ID>MaxLineLength:WorkTimeRuleIntegrationBehaviorSpec.kt:WorkTimeRuleIntegrationBehaviorSpec$WorkDay(date = LocalDate.of(2026, 9, 14), dayType = DayType.WORK, timeBlocks = listOf(createDurationBlock(533)))</ID>
+    <ID>MaxLineLength:WorkTimeRuleIntegrationBehaviorSpec.kt:WorkTimeRuleIntegrationBehaviorSpec$WorkDay(date = LocalDate.of(2026, 9, 15), dayType = DayType.WORK, timeBlocks = listOf(createDurationBlock(533)))</ID>
+    <ID>MaxLineLength:WorkTimeRuleIntegrationBehaviorSpec.kt:WorkTimeRuleIntegrationBehaviorSpec$WorkDay(date = LocalDate.of(2026, 9, 16), dayType = DayType.WORK, timeBlocks = listOf(createDurationBlock(533)))</ID>
+    <ID>MaxLineLength:WorkTimeRuleIntegrationBehaviorSpec.kt:WorkTimeRuleIntegrationBehaviorSpec$WorkDay(date = LocalDate.of(2026, 9, 18), dayType = DayType.WORK, timeBlocks = listOf(createDurationBlock(240)))</ID>
+    <ID>MaxLineLength:WorkTimeRuleSyncBehaviorSpec.kt:WorkTimeRuleSyncBehaviorSpec$Given</ID>
+    <ID>MaxLineLength:WorkTimeRuleSyncBehaviorSpec.kt:WorkTimeRuleSyncBehaviorSpec$coEvery { workDayRepository.getWorkDaysForMonth(match { it != monthNov &amp;&amp; it != monthDec }) } returns flowOf(emptyList())</ID>
+    <ID>MaxLineLength:WorkTimeRuleSyncBehaviorSpec.kt:WorkTimeRuleSyncBehaviorSpec$workDayRepository.saveTimeBlock(match { it.workDayId == confirmedFriday.id || it.workDayId == confirmedMonday.id })</ID>
+    <ID>MaxLineLength:WorkTimeRulesScreen.kt:"Es wurden $affectedDaysCount geplante Tage ab $monthName gefunden.\n\nMöchtest du deren Soll-Arbeitszeiten an die neue Regel anpassen?"</ID>
+    <ID>MaxLineLength:WorkTimeRulesScreen.kt:confirmColor = if (deleteAffectedDaysCount &gt; 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error</ID>
+    <ID>MaxLineLength:WorkTimerNotificationBuilder.kt:WorkTimerNotificationBuilder$val targetLocation = if (location == WorkLocation.OFFICE) WorkLocation.HOME_OFFICE else WorkLocation.OFFICE</ID>
+    <ID>MaxLineLength:WorkTimerNotificationFormatTest.kt:WorkTimerNotificationFormatTest.UsecaseIntegration$TimeBlock(id = 1, workDayId = 1, startTime = LocalTime.of(8, 0), endTime = null, location = WorkLocation.OFFICE)</ID>
+    <ID>MaxLineLength:WorkTimerService.kt:WorkTimerService$Log.d("WorkTimerService", "collect: runningBlock=$runningBlock, isPaused=$currentPaused, allBlocksCount=${allBlocks.size}")</ID>
+    <ID>MaxLineLength:WorkTimerService.kt:WorkTimerService$Log.d("WorkTimerService", "onStartCommand: action=${intent?.action}, isPaused=$isPaused, pauseStartTime=${pausePreferences.pauseStartTime}")</ID>
+    <ID>MaxLineLength:YearChangeDialog.kt:"Flextime-Saldo (${TimeFormatters.formatFlextimeBalance(state.flextimeMinutes)}) wird automatisch als Startsaldo übernommen."</ID>
+    <ID>MaxLineLength:YearClosingCascadeHelper.kt:YearClosingCascadeHelper$val startOvertime = if (y == startYear) existing?.startOvertimeMinutes ?: prevEndOvertime else prevEndOvertime</ID>
+    <ID>MaxLineLength:YearContextResolverTest.kt:YearContextResolverTest$// Also an OVERTIME_DAY in 2025 on a regular Monday (target 420) when overtime is available -&gt; consumes 420 overtime, 0 flex</ID>
+    <ID>MaxLineLength:YearContextResolverTest.kt:YearContextResolverTest$// In 2025 (no snapshot): +120 flex, +60 overtime (Saturday 120 min -&gt; +120 flex, +60 overtime), then 0 overtime day</ID>
+    <ID>MaxLineLength:YearContextResolverTest.kt:YearContextResolverTest$timeBlocks = listOf(TimeBlock(workDayId = 1L, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0)))</ID>
+    <ID>MaxLineLength:YearHeatmap.kt:val isOffDayNoEntry = isInYear &amp;&amp; isOffDay &amp;&amp; entry?.dayType == null &amp;&amp; entry?.isPublicHoliday != true</ID>
+    <ID>MaxLineLength:YearOverviewViewModelTest.kt:YearOverviewViewModelTest$val dummyResult = DayWorkTimeResult(grossMinutes = 480L, netMinutes = 480L, breakMinutes = 30L, exceedsMaxHours = false)</ID>
+    <ID>NestedBlockDepth:ExportService.kt:ExportService$fun exportToPdf</ID>
+    <ID>NestedBlockDepth:YearContextResolver.kt:YearContextResolver$fun resolveSettingsForYear: Settings</ID>
+    <ID>ReturnCount:AutoClockOutUseCase.kt:AutoClockOutUseCase$suspend operator fun invoke: Boolean</ID>
+    <ID>ReturnCount:BackupWorker.kt:BackupWorker$override suspend fun doWork: Result</ID>
+    <ID>ReturnCount:BreakWarningWorker.kt:BreakWarningWorker$override suspend fun doWork: Result</ID>
+    <ID>ReturnCount:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$fun calculateWorkHabits: WorkHabits</ID>
+    <ID>ReturnCount:CalculateDayWorkTimeUseCase.kt:CalculateDayWorkTimeUseCase$operator fun invoke: DayWorkTimeResult</ID>
+    <ID>ReturnCount:CalculateProjectedEndTimeUseCase.kt:CalculateProjectedEndTimeUseCase$operator fun invoke: ProjectedEndTime?</ID>
+    <ID>ReturnCount:CalendarEventMapper.kt:CalendarEventMapper$fun isSyncedType: Boolean</ID>
+    <ID>ReturnCount:CalendarSyncService.kt:CalendarSyncService$suspend fun syncWorkDay</ID>
+    <ID>ReturnCount:CheckBreakViolationUseCase.kt:CheckBreakViolationUseCase$operator fun invoke: BreakCheckResult</ID>
+    <ID>ReturnCount:EditDayDialogState.kt:fun calculateEditDayDialogState: EditDayDialogState</ID>
+    <ID>ReturnCount:FlextimeBalance.kt:FlextimeBalance.Companion$fun warningMessage: String?</ID>
+    <ID>ReturnCount:GeofenceKeepAliveWorker.kt:GeofenceKeepAliveWorker$override suspend fun doWork: Result</ID>
+    <ID>ReturnCount:GeofencePreferences.kt:GeofencePreferences$private fun loadEventHistory: List&lt;GeofenceLogEntry&gt;</ID>
+    <ID>ReturnCount:HolidayRepositoryImpl.kt:HolidayRepositoryImpl$override suspend fun getHolidays: Map&lt;LocalDate, String&gt;</ID>
+    <ID>ReturnCount:HomeViewModel.kt:HomeViewModel$private fun computeProjectedEndTime: ProjectedEndTime?</ID>
+    <ID>ReturnCount:HomeViewModel.kt:HomeViewModel$private fun computeRemainingMinutes: Int?</ID>
+    <ID>ReturnCount:IsAutoClockedInUseCase.kt:IsAutoClockedInUseCase$suspend operator fun invoke: Boolean</ID>
+    <ID>ReturnCount:PausePreferences.kt:PausePreferences$override fun clearIfStale: Boolean</ID>
+    <ID>ReturnCount:SwitchLocationUseCase.kt:SwitchLocationUseCase$suspend operator fun invoke: Boolean</ID>
+    <ID>ReturnCount:SyncPlannedDaysWithWorkTimeRuleUseCase.kt:SyncPlannedDaysWithWorkTimeRuleUseCase$fun canSyncPlannedDays: Boolean</ID>
+    <ID>ReturnCount:TimeBlockEntryDialog.kt:@Composable private fun DurationPreviewLabel</ID>
+    <ID>ReturnCount:TimeTextField.kt:fun formatTimeInput: TextFieldValue</ID>
+    <ID>ReturnCount:UpdateDownloader.kt:UpdateDownloader$fun isAllowedDownloadUrl: Boolean</ID>
+    <ID>ReturnCount:WorkTimeRule.kt:fun getDailyWorkTargetMinutes: Int</ID>
+    <ID>ReturnCount:WorkTimeRule.kt:fun hasDailyWorkTarget: Boolean</ID>
+    <ID>ReturnCount:YearClosingCascadeHelper.kt:YearClosingCascadeHelper$suspend fun cascadeIfNeeded</ID>
+    <ID>ReturnCount:YearContextResolver.kt:YearContextResolver$fun resolveSettingsForYear: Settings</ID>
+    <ID>SwallowedException:AboutScreen.kt:e: Exception</ID>
+    <ID>SwallowedException:BackupWorker.kt:BackupWorker$e: Exception</ID>
+    <ID>SwallowedException:EditDayDialogState.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AboutScreen.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AutomationRestoreReceiver.kt:AutomationRestoreReceiver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BackupViewModel.kt:BackupViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BackupWorker.kt:BackupWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BroadcastReceiverExt.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CalendarSyncService.kt:CalendarSyncService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EditDayDialogState.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FlexApplication.kt:FlexApplication$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MonthViewModel.kt:MonthViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WifiMonitor.kt:WifiMonitor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WorkSessionCoordinator.kt:WorkSessionCoordinator$e: Exception</ID>
+    <ID>TooManyFunctions:AppModule.kt:AppModule</ID>
+    <ID>TooManyFunctions:BackupViewModel.kt:BackupViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:FlexQuickActionsWidget.kt:FlexQuickActionsWidget$Companion</ID>
+    <ID>TooManyFunctions:HomeViewModel.kt:HomeViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:PlanningViewModel.kt:PlanningViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:SettingsRepositoryImpl.kt:SettingsRepositoryImpl : SettingsRepository</ID>
+    <ID>TooManyFunctions:SettingsViewModel.kt:SettingsViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:WorkDayRepositoryImpl.kt:WorkDayRepositoryImpl : WorkDayRepository</ID>
+    <ID>UnusedParameter:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$effectiveQuotaPercent: Int = 40</ID>
+    <ID>UnusedParameter:CircularWorkGauge.kt:statusColor: Color</ID>
+    <ID>UnusedParameter:CircularWorkGauge.kt:statusLabel: String?</ID>
+    <ID>WildcardImport:WorkTimeRuleDao.kt:import androidx.room.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

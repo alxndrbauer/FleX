@@ -13,6 +13,7 @@ import com.flex.domain.usecase.CalculateAnalyticsUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
+import com.flex.domain.usecase.ObserveYearContextUseCase
 import com.flex.domain.usecase.YearContextResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -30,7 +32,8 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 data class AnalyticsUiState(
-    val timeRange: TimeRange = TimeRange.Month(YearMonth.now()),
+    val timeRange: TimeRange = TimeRange.Month(YearMonth.of(2026, 1)),
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
     val analyticsData: AnalyticsData? = null,
     val settings: Settings = Settings(),
     val isLoading: Boolean = false
@@ -61,6 +64,10 @@ class AnalyticsViewModel @Inject constructor(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val yearContextResolver: YearContextResolver = YearContextResolver(
         CalculateFlextimeUseCase(CalculateDayWorkTimeUseCase())
+    ),
+    private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(
+        workDayRepository,
+        yearContextResolver
     )
 ) : ViewModel() {
 
@@ -81,11 +88,13 @@ class AnalyticsViewModel @Inject constructor(
                 settingsRepository.getWorkTimeRules(),
                 settingsRepository.observeYearClosingsOrEmpty()
             ) { range, settings, workTimeRules, closings ->
-                _uiState.value = _uiState.value.copy(
-                    timeRange = range,
-                    settings = settings,
-                    isLoading = true
-                )
+                _uiState.update {
+                    it.copy(
+                        timeRange = range,
+                        settings = settings,
+                        isLoading = true
+                    )
+                }
                 AnalyticsConfig(range, settings, workTimeRules, closings)
             }.flatMapLatest { (range, settings, workTimeRules, closings) ->
                 val closingsByYear = closings.associateBy { it.year }
@@ -94,55 +103,21 @@ class AnalyticsViewModel @Inject constructor(
                     is TimeRange.Year -> range.year
                     is TimeRange.Custom -> range.start.year
                 }
-                val extraYearsFlow = when {
-                    targetYear > settings.settingsYear -> {
-                        if (targetYear == settings.settingsYear + 1) {
-                            runCatching { workDayRepository.getWorkDaysForYear(settings.settingsYear) }.getOrNull()
-                                ?: flowOf(emptyList())
-                        } else {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(settings.settingsYear, 1, 1),
-                                    LocalDate.of(targetYear - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: flowOf(emptyList())
-                        }
-                    }
-                    targetYear < settings.settingsYear && closingsByYear[targetYear] == null -> {
-                        val anchorYear = closingsByYear.keys
-                            .filter { it > targetYear && it < settings.settingsYear }
-                            .minOrNull() ?: settings.settingsYear
-                        if (anchorYear > targetYear + 1) {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(targetYear + 1, 1, 1),
-                                    LocalDate.of(anchorYear - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: flowOf(emptyList())
-                        } else {
-                            flowOf(emptyList())
-                        }
-                    }
-                    else -> flowOf(emptyList())
-                }
 
                 when (range) {
                     is TimeRange.Month -> {
                         combine(
                             workDayRepository.getWorkDaysForMonth(range.yearMonth),
-                            workDayRepository.getWorkDaysForYear(range.yearMonth.year),
-                            extraYearsFlow
-                        ) { monthDays, yearDays, extraDays ->
-                            val extraByYear = extraDays.groupBy { it.date.year }
-                            val effectiveSettings = yearContextResolver.resolveSettingsForYear(
+                            observeYearContext.observeResolvedSettings(
                                 targetYear = targetYear,
                                 settings = settings,
                                 closingsByYear = closingsByYear,
-                                workDaysLookup = { y -> if (y == targetYear) yearDays else extraByYear[y].orEmpty() },
                                 workTimeRules = workTimeRules,
                                 includeForwardBalances = true
-                            ).copy(settingsYear = settings.settingsYear)
-                            val priorDays = yearDays.filter {
+                            )
+                        ) { monthDays, yearContext ->
+                            val effectiveSettings = yearContext.effectiveSettings.copy(settingsYear = settings.settingsYear)
+                            val priorDays = yearContext.targetYearDays.filter {
                                 it.date.isBefore(range.yearMonth.atDay(1)) && !it.isPlanned
                             }
                             AnalyticsDataRequest(
@@ -155,22 +130,16 @@ class AnalyticsViewModel @Inject constructor(
                         }
                     }
                     is TimeRange.Year -> {
-                        combine(
-                            workDayRepository.getWorkDaysForYear(range.year),
-                            extraYearsFlow
-                        ) { yearDays, extraDays ->
-                            val extraByYear = extraDays.groupBy { it.date.year }
-                            val effectiveSettings = yearContextResolver.resolveSettingsForYear(
-                                targetYear = targetYear,
-                                settings = settings,
-                                closingsByYear = closingsByYear,
-                                workDaysLookup = { y -> if (y == targetYear) yearDays else extraByYear[y].orEmpty() },
-                                workTimeRules = workTimeRules,
-                                includeForwardBalances = true
-                            ).copy(settingsYear = settings.settingsYear)
+                        observeYearContext.observeResolvedSettings(
+                            targetYear = targetYear,
+                            settings = settings,
+                            closingsByYear = closingsByYear,
+                            workTimeRules = workTimeRules,
+                            includeForwardBalances = true
+                        ).map { yearContext ->
                             AnalyticsDataRequest(
-                                workDays = yearDays,
-                                settings = effectiveSettings,
+                                workDays = yearContext.targetYearDays,
+                                settings = yearContext.effectiveSettings.copy(settingsYear = settings.settingsYear),
                                 range = range,
                                 workTimeRules = workTimeRules,
                                 priorWorkDays = emptyList()
@@ -187,7 +156,7 @@ class AnalyticsViewModel @Inject constructor(
                         combine(
                             workDayRepository.getWorkDaysInRange(range.start, range.end),
                             priorFlow,
-                            extraYearsFlow
+                            observeYearContext.extraYearsWorkDaysFlow(targetYear, settings, closingsByYear)
                         ) { customDays, priorDays, extraDays ->
                             val extraByYear = extraDays.groupBy { it.date.year }
                             val effectiveSettings = yearContextResolver.resolveSettingsForYear(
@@ -212,10 +181,12 @@ class AnalyticsViewModel @Inject constructor(
                     }
                 }
             }.catch {
-                _uiState.value = _uiState.value.copy(
-                    analyticsData = null,
-                    isLoading = false
-                )
+                _uiState.update {
+                    it.copy(
+                        analyticsData = null,
+                        isLoading = false
+                    )
+                }
             }.collect { req ->
                 val analyticsData = calculateAnalyticsUseCase(
                     workDays = req.workDays,
@@ -225,12 +196,15 @@ class AnalyticsViewModel @Inject constructor(
                     priorWorkDays = req.priorWorkDays
                 )
 
-                _uiState.value = _uiState.value.copy(
-                    timeRange = req.range,
-                    analyticsData = analyticsData,
-                    settings = req.settings,
-                    isLoading = false
-                )
+                _uiState.update {
+                    it.copy(
+                        timeRange = req.range,
+                        today = LocalDate.now(clock),
+                        analyticsData = analyticsData,
+                        settings = req.settings,
+                        isLoading = false
+                    )
+                }
             }
         }
     }

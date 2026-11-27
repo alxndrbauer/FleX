@@ -1,23 +1,16 @@
 package com.flex.wifi
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.service.quicksettings.TileService
 import android.util.Log
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.GeofencePreferences
 import com.flex.di.IoDispatcher
-import com.flex.domain.usecase.AutoClockInUseCase
-import com.flex.domain.usecase.AutoClockOutUseCase
 import com.flex.domain.usecase.IsAutoClockedInUseCase
 import com.flex.geofence.GeofenceNotificationHelper
-import com.flex.notification.BreakWarningScheduler
-import com.flex.notification.WorkTimerService
-import com.flex.tile.QuickSettingsTileService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -27,24 +20,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Clock
-import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class WifiMonitor @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val autoClockIn: AutoClockInUseCase,
-    private val autoClockOut: AutoClockOutUseCase,
+    private val workSessionCoordinator: WorkSessionCoordinator,
     private val isAutoClockedIn: IsAutoClockedInUseCase,
     private val notificationHelper: GeofenceNotificationHelper,
     private val wifiPreferences: WifiPreferences,
     private val geofencePreferences: GeofencePreferences,
-    private val breakWarningScheduler: BreakWarningScheduler,
     private val connectionInfo: WifiConnectionInfo,
     private val scheduler: WifiAutoStampScheduler,
-    private val clock: Clock,
     @IoDispatcher dispatcher: CoroutineDispatcher
 ) {
     private val connectivityManager =
@@ -145,7 +133,7 @@ class WifiMonitor @Inject constructor(
         if (wifiPreferences.wasConnectedToTarget) return
         wifiPreferences.wasConnectedToTarget = true
         val blockId = try {
-            autoClockIn()
+            workSessionCoordinator.autoClockIn()
         } catch (e: Exception) {
             wifiPreferences.wasConnectedToTarget = false
             throw e
@@ -158,13 +146,6 @@ class WifiMonitor @Inject constructor(
         }
         geofencePreferences.lastAutoTimeBlockId = blockId
         notificationHelper.showClockInNotification()
-        breakWarningScheduler.scheduleWarning(LocalTime.now(clock))
-        try {
-            TileService.requestListeningState(
-                context,
-                ComponentName(context, QuickSettingsTileService::class.java)
-            )
-        } catch (_: Exception) {}
         Log.d("WifiMonitor", "Clocked in via WiFi, blockId=$blockId")
     }
 
@@ -178,19 +159,9 @@ class WifiMonitor @Inject constructor(
     private suspend fun handleTargetDisconnectedLocked() {
         if (!wifiPreferences.wasConnectedToTarget) return
         wifiPreferences.wasConnectedToTarget = false
-        val clocked = autoClockOut()
+        val clocked = workSessionCoordinator.clockOut()
         if (clocked) {
             notificationHelper.showClockOutNotification()
-            breakWarningScheduler.cancelWarning()
-            try {
-                context.stopService(Intent(context, WorkTimerService::class.java))
-            } catch (_: Exception) {}
-            try {
-                TileService.requestListeningState(
-                    context,
-                    ComponentName(context, QuickSettingsTileService::class.java)
-                )
-            } catch (_: Exception) {}
             Log.d("WifiMonitor", "Clocked out via WiFi")
         } else {
             Log.d("WifiMonitor", "onLost: no running block, skipping notification")

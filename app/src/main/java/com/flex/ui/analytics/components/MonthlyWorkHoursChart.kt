@@ -1,6 +1,7 @@
 package com.flex.ui.analytics.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
@@ -37,13 +37,7 @@ fun MonthlyWorkHoursChart(
     modifier: Modifier = Modifier
 ) {
     if (data.isEmpty()) {
-        Text(
-            text = "Keine Daten für diesen Zeitraum",
-            modifier = modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        ChartEmptyState(modifier = modifier)
         return
     }
 
@@ -55,13 +49,19 @@ fun MonthlyWorkHoursChart(
         0.0
     }
 
-    val xLabels = data.map { it.date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
-
-    val bottomFormatter = CartesianValueFormatter { _, x, _ ->
-        xLabels.getOrElse(x.toInt()) { x.toInt().toString() }
+    val xLabels = remember(data) {
+        data.map { it.date.month.getDisplayName(TextStyle.SHORT, Locale.GERMAN) }
     }
-    val startFormatter = CartesianValueFormatter { _, y, _ ->
-        "${String.format("%.1f", y)}h"
+
+    val bottomFormatter = remember(xLabels) {
+        CartesianValueFormatter { _, x, _ ->
+            xLabels.getOrElse(x.toInt()) { x.toInt().toString() }
+        }
+    }
+    val startFormatter = remember {
+        CartesianValueFormatter { _, y, _ ->
+            "${String.format(Locale.GERMAN, "%.1f", y)}h"
+        }
     }
 
     val modelProducer = remember { CartesianChartModelProducer() }
@@ -74,26 +74,6 @@ fun MonthlyWorkHoursChart(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Gesamt: ${String.format("%.1f", totalHours)}h",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Ø ${String.format("%.1f", avgHours)}h / Monat",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-    
     val columnColor = MaterialTheme.colorScheme.primary
     val marker = rememberChartMarker(valueSuffix = "h")
     val columnLayer = rememberColumnCartesianLayer(
@@ -106,16 +86,38 @@ fun MonthlyWorkHoursChart(
         )
     )
 
-    CartesianChartHost(
-        chart = rememberCartesianChart(
-            columnLayer,
-            startAxis = VerticalAxis.rememberStart(valueFormatter = startFormatter),
-            bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
-            marker = marker
-        ),
-        modelProducer = modelProducer,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(300.dp)
-    )
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Gesamt: ${String.format(Locale.GERMAN, "%.1f", totalHours)}h",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Ø ${String.format(Locale.GERMAN, "%.1f", avgHours)}h / Monat",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        CartesianChartHost(
+            chart = rememberCartesianChart(
+                columnLayer,
+                startAxis = VerticalAxis.rememberStart(valueFormatter = startFormatter),
+                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
+                marker = marker
+            ),
+            modelProducer = modelProducer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+        )
+    }
 }

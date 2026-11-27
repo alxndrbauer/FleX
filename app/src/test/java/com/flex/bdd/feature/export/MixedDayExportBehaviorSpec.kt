@@ -188,8 +188,8 @@ class MixedDayExportBehaviorSpec : BehaviorSpec({
                 day21Lines[1] shouldBe "21.09.2026;Montag;Arbeit;Büro;11:00;14:00;3:00;-;3:00;-;-;"
                 // Block 3 (HO: 2h)
                 day21Lines[2] shouldBe "21.09.2026;Montag;Arbeit;HO;15:00;17:00;2:00;-;2:00;-;-;"
-                // Tagessumme (Gesamt: 7h Netto, 2h Pause, Diff 0:06)
-                day21Lines[3] shouldBe "21.09.2026;Montag;Gesamt;-;08:00;17:00;7:00;2:00;7:00;7:06;0:06;"
+                // Tagessumme (Gesamt: 7h Netto, 2h Pause, Diff -0:06)
+                day21Lines[3] shouldBe "21.09.2026;Montag;Gesamt;-;08:00;17:00;7:00;2:00;7:00;7:06;-0:06;"
             }
         }
     }

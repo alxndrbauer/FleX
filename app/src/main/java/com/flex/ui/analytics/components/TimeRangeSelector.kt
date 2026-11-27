@@ -46,7 +46,8 @@ import java.util.Locale
 fun TimeRangeSelector(
     selectedRange: TimeRange,
     onRangeChanged: (TimeRange) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.of(2026, 1, 1)
 ) {
     var selectedTab by remember {
         mutableIntStateOf(
@@ -70,7 +71,7 @@ fun TimeRangeSelector(
                 onClick = {
                     selectedTab = 0
                     if (selectedRange !is TimeRange.Month) {
-                        onRangeChanged(TimeRange.Month(YearMonth.now()))
+                        onRangeChanged(TimeRange.Month(YearMonth.from(today)))
                     }
                 },
                 text = { Text("Monat") }
@@ -80,7 +81,7 @@ fun TimeRangeSelector(
                 onClick = {
                     selectedTab = 1
                     if (selectedRange !is TimeRange.Year) {
-                        onRangeChanged(TimeRange.Year(LocalDate.now().year))
+                        onRangeChanged(TimeRange.Year(today.year))
                     }
                 },
                 text = { Text("Jahr") }
@@ -90,8 +91,7 @@ fun TimeRangeSelector(
                 onClick = {
                     selectedTab = 2
                     if (selectedRange !is TimeRange.Custom) {
-                        val now = LocalDate.now()
-                        onRangeChanged(TimeRange.Custom(now.minusMonths(1), now))
+                        onRangeChanged(TimeRange.Custom(today.minusMonths(1), today))
                     }
                 },
                 text = { Text("Custom") }
@@ -102,11 +102,11 @@ fun TimeRangeSelector(
 
         when (selectedTab) {
             0 -> MonthSelector(
-                yearMonth = (selectedRange as? TimeRange.Month)?.yearMonth ?: YearMonth.now(),
+                yearMonth = (selectedRange as? TimeRange.Month)?.yearMonth ?: YearMonth.from(today),
                 onYearMonthChanged = { onRangeChanged(TimeRange.Month(it)) }
             )
             1 -> YearSelector(
-                year = (selectedRange as? TimeRange.Year)?.year ?: LocalDate.now().year,
+                year = (selectedRange as? TimeRange.Year)?.year ?: today.year,
                 onYearChanged = { onRangeChanged(TimeRange.Year(it)) }
             )
             2 -> CustomSelector(

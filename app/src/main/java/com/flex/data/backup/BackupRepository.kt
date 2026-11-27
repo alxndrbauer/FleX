@@ -14,6 +14,7 @@ import com.flex.data.local.dao.WorkTimeRuleDao
 import com.flex.data.local.dao.YearClosingDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -28,7 +29,8 @@ class BackupRepository @Inject constructor(
     private val settingsDao: SettingsDao,
     private val quotaRuleDao: QuotaRuleDao,
     private val workTimeRuleDao: WorkTimeRuleDao,
-    private val yearClosingDao: YearClosingDao
+    private val yearClosingDao: YearClosingDao,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) {
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
 
@@ -42,7 +44,7 @@ class BackupRepository @Inject constructor(
 
         val backupFile = BackupFile(
             version = 1,
-            createdAt = Instant.now()
+            createdAt = Instant.now(clock)
                 .atOffset(ZoneOffset.UTC)
                 .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
             data = BackupData(

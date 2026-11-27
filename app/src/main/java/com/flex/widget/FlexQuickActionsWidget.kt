@@ -2,8 +2,6 @@ package com.flex.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
@@ -24,7 +22,6 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -45,7 +42,6 @@ import androidx.glance.unit.ColorProvider
 import com.flex.MainActivity
 import com.flex.R
 import com.flex.domain.model.WorkLocation
-import dagger.hilt.android.EntryPointAccessors
 
 enum class QuickActionType {
     OFFICE,
@@ -104,18 +100,8 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val entryPoint = EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            FlexWidgetEntryPoint::class.java
-        )
-        val dataProvider = entryPoint.flexWidgetDataProvider()
-        val initialState = dataProvider.getWidgetState()
-
-        provideContent {
-            GlanceTheme {
-                val state by dataProvider.getWidgetStateFlow().collectAsState(initial = initialState)
-                QuickActionsContent(state = state)
-            }
+        provideFlexGlance(context) { state, _ ->
+            QuickActionsContent(state = state)
         }
     }
 
@@ -439,7 +425,10 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
         state: WidgetState,
         modifier: GlanceModifier = GlanceModifier
     ) {
-        val progress = resolveDayProgress(state.netMinutesToday, state.targetMinutesToday)
+        val progress = WidgetDailyProgress.calculate(
+            state.netMinutesToday,
+            state.targetMinutesToday
+        ).progress
         val role = resolveStatusChipColorRole(state)
         val isProgressDominant = shouldInvertChipText(progress)
 
@@ -728,20 +717,13 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
         val WIDE_ACTION_ICON_SIZE = 26.dp
         val ACTION_BUTTON_ICON_SIZE = 24.dp
 
-        fun formatDigitalTime(minutes: Long): Pair<String, String> {
-            val safe = minutes.coerceAtLeast(0L)
-            val h = safe / 60
-            val m = safe % 60
-            return "%02d".format(h) to "%02d".format(m)
-        }
+        fun formatDigitalTime(minutes: Long): Pair<String, String> =
+            WidgetTimeFormatters.formatDigitalTime(minutes)
 
         fun formatDigitalTime(minutes: Int): Pair<String, String> = formatDigitalTime(minutes.toLong())
 
-        fun resolveDayProgress(netMinutesToday: Long, targetMinutesToday: Long): Float {
-            if (targetMinutesToday <= 0L) return 0f
-            val safeNet = netMinutesToday.coerceAtLeast(0L)
-            return (safeNet.toFloat() / targetMinutesToday.toFloat()).coerceIn(0f, 1f)
-        }
+        fun resolveDayProgress(netMinutesToday: Long, targetMinutesToday: Long): Float =
+            WidgetDailyProgress.calculate(netMinutesToday, targetMinutesToday).progress
 
         fun resolveDayProgress(netMinutesToday: Int, targetMinutesToday: Int): Float =
             resolveDayProgress(netMinutesToday.toLong(), targetMinutesToday.toLong())
@@ -761,12 +743,8 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
 
         fun shouldInvertChipText(progress: Float): Boolean = progress >= 0.5f
 
-        fun formatWorkedHours(minutes: Long): String {
-            val safe = minutes.coerceAtLeast(0L)
-            val h = safe / 60
-            val m = safe % 60
-            return "%02d:%02d Std.".format(h, m)
-        }
+        fun formatWorkedHours(minutes: Long): String =
+            WidgetTimeFormatters.formatWorkedHours(minutes)
 
         fun formatWorkedHours(minutes: Int): String = formatWorkedHours(minutes.toLong())
 

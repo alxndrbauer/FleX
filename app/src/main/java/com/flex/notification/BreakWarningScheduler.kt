@@ -5,7 +5,10 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Clock
 import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -13,7 +16,8 @@ import javax.inject.Singleton
 
 @Singleton
 class BreakWarningScheduler @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val clock: Clock
 ) {
     companion object {
         private const val WORK_TAG = "break_warning"
@@ -23,12 +27,12 @@ class BreakWarningScheduler @Inject constructor(
     /**
      * Schedules a notification for 6 hours after [clockInTime].
      * If the 6h mark has already passed, schedules immediately.
-     * Cancels any previously scheduled warning first.
+     * Replaces any previously scheduled warning.
      */
     fun scheduleWarning(clockInTime: LocalTime) {
-        val now = LocalTime.now()
-        val targetTime = clockInTime.plusHours(6)
-        val delayMinutes = Duration.between(now, targetTime).toMinutes().coerceAtLeast(0L)
+        val now = LocalDateTime.now(clock)
+        val deadline = LocalDate.now(clock).atTime(clockInTime).plusHours(6)
+        val delayMinutes = Duration.between(now, deadline).toMinutes().coerceAtLeast(0L)
 
         val request = OneTimeWorkRequestBuilder<BreakWarningWorker>()
             .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
@@ -36,7 +40,7 @@ class BreakWarningScheduler @Inject constructor(
             .build()
 
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(WORK_TAG, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(WORK_TAG, ExistingWorkPolicy.REPLACE, request)
     }
 
     fun cancelWarning() {

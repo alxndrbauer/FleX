@@ -50,3 +50,11 @@ fun hasDailyWorkTarget(date: LocalDate, defaultDailyWorkMinutes: Int, rule: Work
 fun List<WorkTimeRule>.getRuleForMonth(ym: YearMonth): WorkTimeRule? {
     return filter { !it.validFrom.isAfter(ym) }.maxByOrNull { it.validFrom }
 }
+
+/** Returns the daily work target in minutes for [date] from the active rule, or [Settings.dailyWorkMinutes] if none applies. */
+fun List<WorkTimeRule>.effectiveDailyTarget(date: LocalDate, settings: Settings): Int =
+    getRuleForDate(date)?.dailyWorkMinutes ?: settings.dailyWorkMinutes
+
+/** Returns the active working weekdays for [date] from the matching rule, or [DEFAULT_WORK_DAYS] if none applies. */
+fun List<WorkTimeRule>.effectiveWorkDays(date: LocalDate): Set<DayOfWeek> =
+    getRuleForDate(date)?.workDays ?: DEFAULT_WORK_DAYS

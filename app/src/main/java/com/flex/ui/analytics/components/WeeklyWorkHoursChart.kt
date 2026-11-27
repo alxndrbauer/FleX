@@ -3,6 +3,7 @@ package com.flex.ui.analytics.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.flex.domain.model.WeeklyWorkHours
 import com.flex.ui.theme.HomeOfficeColor
@@ -42,24 +42,22 @@ fun WeeklyWorkHoursChart(
     modifier: Modifier = Modifier
 ) {
     if (data.isEmpty()) {
-        Text(
-            text = "Keine Daten für diesen Zeitraum",
-            modifier = modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        ChartEmptyState(modifier = modifier)
         return
     }
 
     val avgHours = data.map { it.totalHours }.average()
 
-    val bottomFormatter = CartesianValueFormatter { _, x, _ ->
-        val item = data.getOrNull(x.toInt())
-        if (item != null) "KW ${item.weekOfYear}" else x.toInt().toString()
+    val bottomFormatter = remember(data) {
+        CartesianValueFormatter { _, x, _ ->
+            val item = data.getOrNull(x.toInt())
+            if (item != null) "KW ${item.weekOfYear}" else x.toInt().toString()
+        }
     }
-    val startFormatter = CartesianValueFormatter { _, y, _ ->
-        "${y.toInt()}h"
+    val startFormatter = remember {
+        CartesianValueFormatter { _, y, _ ->
+            "${y.toInt()}h"
+        }
     }
 
     val modelProducer = remember { CartesianChartModelProducer() }
@@ -71,31 +69,6 @@ fun WeeklyWorkHoursChart(
                 series(data.map { it.homeOfficeHours })
             }
         }
-    }
-
-    // Legend
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(modifier = Modifier.size(10.dp).background(OfficeColor, CircleShape))
-            Text("Büro", style = MaterialTheme.typography.labelSmall)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(modifier = Modifier.size(10.dp).background(HomeOfficeColor, CircleShape))
-            Text("Homeoffice", style = MaterialTheme.typography.labelSmall)
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        Text(
-            text = "Ø ${String.format("%.1f", avgHours)}h / Woche",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 
     val marker = rememberChartMarker(valueSuffix = "h")
@@ -111,16 +84,43 @@ fun WeeklyWorkHoursChart(
         )
     )
 
-    CartesianChartHost(
-        chart = rememberCartesianChart(
-            columnLayer,
-            startAxis = VerticalAxis.rememberStart(valueFormatter = startFormatter),
-            bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
-            marker = marker
-        ),
-        modelProducer = modelProducer,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(300.dp)
-    )
+    Column(modifier = modifier) {
+        // Legend
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(modifier = Modifier.size(10.dp).background(OfficeColor, CircleShape))
+                Text("Büro", style = MaterialTheme.typography.labelSmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(modifier = Modifier.size(10.dp).background(HomeOfficeColor, CircleShape))
+                Text("Homeoffice", style = MaterialTheme.typography.labelSmall)
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "Ø ${String.format("%.1f", avgHours)}h / Woche",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        CartesianChartHost(
+            chart = rememberCartesianChart(
+                columnLayer,
+                startAxis = VerticalAxis.rememberStart(valueFormatter = startFormatter),
+                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
+                marker = marker
+            ),
+            modelProducer = modelProducer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+        )
+    }
 }

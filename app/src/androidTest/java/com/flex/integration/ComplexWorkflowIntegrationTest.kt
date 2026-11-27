@@ -18,7 +18,6 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
-import com.flex.domain.usecase.SaveWorkDayUseCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -42,7 +41,6 @@ class ComplexWorkflowIntegrationTest {
     private lateinit var calculateDayWorkTimeUseCase: CalculateDayWorkTimeUseCase
     private lateinit var calculateFlextimeUseCase: CalculateFlextimeUseCase
     private lateinit var calculateQuotaUseCase: CalculateQuotaUseCase
-    private lateinit var saveWorkDayUseCase: SaveWorkDayUseCase
 
     @Before
     fun setup() {
@@ -59,7 +57,6 @@ class ComplexWorkflowIntegrationTest {
         calculateDayWorkTimeUseCase = CalculateDayWorkTimeUseCase()
         calculateFlextimeUseCase = CalculateFlextimeUseCase(calculateDayWorkTimeUseCase)
         calculateQuotaUseCase = CalculateQuotaUseCase(calculateDayWorkTimeUseCase)
-        saveWorkDayUseCase = SaveWorkDayUseCase(workDayRepository)
     }
 
     @After
@@ -128,12 +125,12 @@ class ComplexWorkflowIntegrationTest {
 
         // Save all days
         workDays.forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }
         }
-        val satId = saveWorkDayUseCase(saturdayBonus)
+        val satId = workDayRepository.saveWorkDay(saturdayBonus)
         saturdayBonus.timeBlocks.forEach { block ->
             workDayRepository.saveTimeBlock(block.copy(workDayId = satId))
         }
@@ -202,7 +199,7 @@ class ComplexWorkflowIntegrationTest {
                 )
             )
         )
-        val id = saveWorkDayUseCase(saturdayBonus)
+        val id = workDayRepository.saveWorkDay(saturdayBonus)
         saturdayBonus.timeBlocks.forEach { block ->
             workDayRepository.saveTimeBlock(block.copy(workDayId = id))
         }
@@ -252,7 +249,7 @@ class ComplexWorkflowIntegrationTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0), isDuration = true)
             )
         )
-        val id1 = saveWorkDayUseCase(day1)
+        val id1 = workDayRepository.saveWorkDay(day1)
         day1.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id1)) }
 
         // Day 2: VACATION (neutral)
@@ -263,7 +260,7 @@ class ComplexWorkflowIntegrationTest {
             isPlanned = false,
             timeBlocks = emptyList()
         )
-        saveWorkDayUseCase(day2)
+        workDayRepository.saveWorkDay(day2)
 
         // Day 3: SATURDAY_BONUS with 2h
         val day3 = WorkDay(
@@ -275,7 +272,7 @@ class ComplexWorkflowIntegrationTest {
                 TimeBlock(workDayId = 0, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), isDuration = true)
             )
         )
-        val id3 = saveWorkDayUseCase(day3)
+        val id3 = workDayRepository.saveWorkDay(day3)
         day3.timeBlocks.forEach { workDayRepository.saveTimeBlock(it.copy(workDayId = id3)) }
 
         // Day 4: FLEX_DAY (deducts full day)
@@ -286,7 +283,7 @@ class ComplexWorkflowIntegrationTest {
             isPlanned = false,
             timeBlocks = emptyList()
         )
-        saveWorkDayUseCase(day4)
+        workDayRepository.saveWorkDay(day4)
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
         assertThat(savedWorkDays).hasSize(4)
@@ -350,7 +347,7 @@ class ComplexWorkflowIntegrationTest {
 
         // Save all days
         (officeDays + homeOfficeDays).forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }
@@ -461,7 +458,7 @@ class ComplexWorkflowIntegrationTest {
 
         // Save all days
         workDays.forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }
@@ -522,7 +519,7 @@ class ComplexWorkflowIntegrationTest {
         }
 
         workDays.forEach { day ->
-            val id = saveWorkDayUseCase(day)
+            val id = workDayRepository.saveWorkDay(day)
             day.timeBlocks.forEach { block ->
                 workDayRepository.saveTimeBlock(block.copy(workDayId = id))
             }
@@ -556,7 +553,7 @@ class ComplexWorkflowIntegrationTest {
             )
         )
 
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { block ->
             workDayRepository.saveTimeBlock(block.copy(workDayId = id))
         }
@@ -596,7 +593,7 @@ class ComplexWorkflowIntegrationTest {
             )
         )
 
-        val id = saveWorkDayUseCase(workDay)
+        val id = workDayRepository.saveWorkDay(workDay)
         workDay.timeBlocks.forEach { block ->
             workDayRepository.saveTimeBlock(block.copy(workDayId = id))
         }
@@ -635,7 +632,7 @@ class ComplexWorkflowIntegrationTest {
             isPlanned = false,
             timeBlocks = emptyList()
         )
-        saveWorkDayUseCase(specialVacation)
+        workDayRepository.saveWorkDay(specialVacation)
 
         val savedWorkDays = workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 2)).first()
         val balance = calculateFlextimeUseCase(savedWorkDays, settings)

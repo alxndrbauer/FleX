@@ -1,11 +1,14 @@
 package com.flex.domain.usecase
 
 import com.flex.domain.model.DEFAULT_WORK_DAYS
-import com.flex.domain.model.DayType
+import com.flex.domain.model.Settings
 import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
-import com.flex.domain.model.getRuleForDate
+import com.flex.domain.model.WorkTimeRule
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
+import com.flex.domain.model.getRuleForMonth
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.first
@@ -28,7 +31,7 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
         val settings = getSettings().first()
         val rules = settingsRepository.getWorkTimeRules().first()
         val days = workDayRepository.getWorkDaysForMonth(month).firstOrNull() ?: emptyList()
-        val plannedDays = days.filter { it.isPlanned && it.dayType in PLANNED_WORK_DAY_TYPES }
+        val plannedDays = days.filter { it.isPlanned && it.dayType.isWorkLike }
 
         var updatedCount = 0
         var removedCount = 0
@@ -40,15 +43,12 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
         ).toSet()
 
         val effectivePreviousDailyMinutes = previousDailyMinutes?.takeIf { prev ->
-            val ruleForMonth = rules.getRuleForDate(month.atDay(1))
-            val target = ruleForMonth?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-            prev != target
+            prev != rules.effectiveDailyTarget(month.atDay(1), settings)
         }
 
         for (day in plannedDays) {
-            val rule = rules.getRuleForDate(day.date)
-            val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-            val targetDailyMinutes = rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes
+            val activeWorkDays = rules.effectiveWorkDays(day.date)
+            val targetDailyMinutes = rules.effectiveDailyTarget(day.date, settings)
 
             if (removeNonWorkDays && day.date.dayOfWeek !in activeWorkDays) {
                 workDayRepository.deleteWorkDay(day)
@@ -131,18 +131,64 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
 
         while (!current.isAfter(endMonth)) {
             val days = workDayRepository.getWorkDaysForMonth(current).firstOrNull() ?: emptyList()
-            count += days.count { it.isPlanned && it.dayType in PLANNED_WORK_DAY_TYPES }
+            count += days.count { it.isPlanned && it.dayType.isWorkLike }
             current = current.plusMonths(1)
         }
 
         return count
     }
 
-    companion object {
-        val PLANNED_WORK_DAY_TYPES: Set<DayType> = setOf(
-            DayType.WORK,
-            DayType.BUSINESS_TRIP,
-            DayType.SATURDAY_BONUS
-        )
+    /**
+     * Returns true if [days] in [month] contain planned work-like days that deviate
+     * from [workTimeRules] / [settings] (either on non-workdays or with a syncable duration).
+     */
+    fun canSyncPlannedDays(
+        days: List<WorkDay>,
+        month: YearMonth,
+        workTimeRules: List<WorkTimeRule>,
+        settings: Settings
+    ): Boolean {
+        val plannedWorkDays = days.filter { it.isPlanned && it.dayType.isWorkLike }
+        if (plannedWorkDays.isEmpty()) return false
+
+        val rule = workTimeRules.getRuleForMonth(month)
+        val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
+        if (plannedWorkDays.any { it.date.dayOfWeek !in activeWorkDays }) return true
+
+        return syncCandidateGroups(plannedWorkDays, month, workTimeRules, settings).isNotEmpty()
+    }
+
+    /**
+     * Detects the most frequent deviating standard/repeated daily duration among planned
+     * work-like days in [month], to pass as `previousDailyMinutes` to [syncMonth].
+     */
+    fun detectPreviousDailyMinutes(
+        days: List<WorkDay>,
+        month: YearMonth,
+        workTimeRules: List<WorkTimeRule>,
+        settings: Settings
+    ): Int? {
+        val plannedWorkDays = days.filter { it.isPlanned && it.dayType.isWorkLike }
+        return syncCandidateGroups(plannedWorkDays, month, workTimeRules, settings)
+            .maxByOrNull { it.value }
+            ?.key
+    }
+
+    private fun syncCandidateGroups(
+        plannedWorkDays: List<WorkDay>,
+        month: YearMonth,
+        workTimeRules: List<WorkTimeRule>,
+        settings: Settings
+    ): Map<Int, Int> {
+        val rule = workTimeRules.getRuleForMonth(month)
+        val targetDailyMinutes = rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes
+        val knownStandardDurations = (workTimeRules.map { it.dailyWorkMinutes } + settings.dailyWorkMinutes).toSet()
+
+        return plannedWorkDays
+            .map { calculateDayWorkTime(it.timeBlocks).netMinutes.toInt() }
+            .filter { it != targetDailyMinutes }
+            .groupingBy { it }
+            .eachCount()
+            .filter { (duration, count) -> duration in knownStandardDurations || count > 1 }
     }
 }

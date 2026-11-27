@@ -35,6 +35,7 @@ import com.flex.wifi.WifiMonitor
 import com.google.android.gms.location.GeofencingRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
+import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
 import com.google.android.gms.location.LocationServices
@@ -71,8 +72,13 @@ class SettingsViewModel @Inject constructor(
     private val workDayRepository: WorkDayRepository,
     private val icsExportService: IcsExportService,
     private val syncPlannedDaysWithWorkTimeRuleUseCase: SyncPlannedDaysWithWorkTimeRuleUseCase,
-    private val widgetUpdater: WidgetUpdater
+    private val widgetUpdater: WidgetUpdater,
+    private val clock: Clock = Clock.systemDefaultZone()
 ) : ViewModel() {
+
+    fun currentDate(): LocalDate = LocalDate.now(clock)
+
+    fun currentYearMonth(): YearMonth = YearMonth.now(clock)
 
     private val _settings = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()

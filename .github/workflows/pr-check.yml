@@ -10,6 +10,7 @@ on:
       - 'gradle.properties'
       - 'gradle/libs.versions.toml'
       - 'gradle/wrapper/**'
+      - 'config/detekt/**'
       - '.github/workflows/pr-check.yml'
 
 concurrency:
@@ -34,6 +35,9 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Run Detekt
+        run: ./gradlew detekt --no-daemon
 
       - name: Run Unit Tests
         run: xvfb-run ./gradlew testDebugUnitTest checkTestWallClock --no-daemon

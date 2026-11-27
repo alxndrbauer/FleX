@@ -3,13 +3,10 @@ package com.flex.wifi
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.GeofencePreferences
-import com.flex.domain.usecase.AutoClockInUseCase
-import com.flex.domain.usecase.AutoClockOutUseCase
 import com.flex.domain.usecase.IsAutoClockedInUseCase
 import com.flex.geofence.GeofenceNotificationHelper
-import com.flex.notification.BreakWarningScheduler
-import com.flex.support.fixedClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,13 +27,11 @@ class WifiMonitorTest {
 
     @Mock private lateinit var context: Context
     @Mock private lateinit var connectivityManager: ConnectivityManager
-    @Mock private lateinit var autoClockIn: AutoClockInUseCase
-    @Mock private lateinit var autoClockOut: AutoClockOutUseCase
+    @Mock private lateinit var workSessionCoordinator: WorkSessionCoordinator
     @Mock private lateinit var isAutoClockedIn: IsAutoClockedInUseCase
     @Mock private lateinit var notificationHelper: GeofenceNotificationHelper
     @Mock private lateinit var wifiPreferences: WifiPreferences
     @Mock private lateinit var geofencePreferences: GeofencePreferences
-    @Mock private lateinit var breakWarningScheduler: BreakWarningScheduler
     @Mock private lateinit var connectionInfo: WifiConnectionInfo
     @Mock private lateinit var scheduler: WifiAutoStampScheduler
     @Mock private lateinit var mockNetwork: Network
@@ -49,16 +44,13 @@ class WifiMonitorTest {
         whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(connectivityManager)
         wifiMonitor = WifiMonitor(
             context = context,
-            autoClockIn = autoClockIn,
-            autoClockOut = autoClockOut,
+            workSessionCoordinator = workSessionCoordinator,
             isAutoClockedIn = isAutoClockedIn,
             notificationHelper = notificationHelper,
             wifiPreferences = wifiPreferences,
             geofencePreferences = geofencePreferences,
-            breakWarningScheduler = breakWarningScheduler,
             connectionInfo = connectionInfo,
             scheduler = scheduler,
-            clock = fixedClock(),
             dispatcher = testDispatcher
         )
     }
@@ -68,24 +60,24 @@ class WifiMonitorTest {
     @Test
     fun `onLost when wasConnectedToTarget does not clock out immediately`() = runTest(testDispatcher) {
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(false)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(false)
         val callback = wifiMonitor.buildNetworkCallback("MySSID")
 
         callback.onLost(mockNetwork)
 
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 
     @Test
-    fun `onLost after 30 seconds calls autoClockOut`() = runTest(testDispatcher) {
+    fun `onLost after 30 seconds calls clockOut`() = runTest(testDispatcher) {
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(true)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(true)
         val callback = wifiMonitor.buildNetworkCallback("MySSID")
 
         callback.onLost(mockNetwork)
         testDispatcher.scheduler.advanceTimeBy(30_001)
 
-        verify(autoClockOut).invoke()
+        verify(workSessionCoordinator).clockOut()
     }
 
     @Test
@@ -96,26 +88,26 @@ class WifiMonitorTest {
         callback.onLost(mockNetwork)
         testDispatcher.scheduler.advanceTimeBy(30_001)
 
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 
     @Test
     fun `unregister cancels pending clock out job`() = runTest(testDispatcher) {
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(false)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(false)
         val callback = wifiMonitor.buildNetworkCallback("MySSID")
 
         callback.onLost(mockNetwork)
         wifiMonitor.unregister()
         testDispatcher.scheduler.advanceTimeBy(30_001)
 
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 
     @Test
     fun `second onLost resets 30s timer so clock out does not fire after original 30s`() = runTest(testDispatcher) {
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(false)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(false)
         val callback = wifiMonitor.buildNetworkCallback("MySSID")
 
         callback.onLost(mockNetwork)
@@ -123,13 +115,13 @@ class WifiMonitorTest {
         callback.onLost(mockNetwork)
         testDispatcher.scheduler.advanceTimeBy(15_001)
 
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 
     @Test
     fun `second onLost clocks out after 30s from second call`() = runTest(testDispatcher) {
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(true)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(true)
         val callback = wifiMonitor.buildNetworkCallback("MySSID")
 
         callback.onLost(mockNetwork)
@@ -137,7 +129,7 @@ class WifiMonitorTest {
         callback.onLost(mockNetwork)
         testDispatcher.scheduler.advanceTimeBy(30_001)
 
-        verify(autoClockOut).invoke()
+        verify(workSessionCoordinator).clockOut()
     }
 
     // --- process restart / reconciliation tests ---
@@ -156,13 +148,13 @@ class WifiMonitorTest {
         whenever(connectionInfo.currentSsid()).thenReturn("Office")
         whenever(isAutoClockedIn()).thenReturn(false)
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(false)
-        whenever(autoClockIn()).thenReturn(42L)
+        whenever(workSessionCoordinator.autoClockIn()).thenReturn(42L)
 
         wifiMonitor.register("Office")
         advanceUntilIdle()
 
         verify(scheduler).schedule()
-        verify(autoClockIn).invoke()
+        verify(workSessionCoordinator).autoClockIn()
         verify(wifiPreferences).wasConnectedToTarget = true
         verify(geofencePreferences).lastAutoTimeBlockId = 42L
     }
@@ -173,11 +165,11 @@ class WifiMonitorTest {
         whenever(connectionInfo.currentSsid()).thenReturn("Office")
         whenever(isAutoClockedIn()).thenReturn(false)
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(false)
-        whenever(autoClockIn()).thenReturn(7L)
+        whenever(workSessionCoordinator.autoClockIn()).thenReturn(7L)
 
         wifiMonitor.reconcile("Office")
 
-        verify(autoClockIn).invoke()
+        verify(workSessionCoordinator).autoClockIn()
         verify(notificationHelper).showClockInNotification()
         verify(geofencePreferences).lastAutoTimeBlockId = 7L
     }
@@ -190,7 +182,7 @@ class WifiMonitorTest {
 
         wifiMonitor.reconcile("Office")
 
-        verify(autoClockIn, never()).invoke()
+        verify(workSessionCoordinator, never()).autoClockIn()
         verify(wifiPreferences).wasConnectedToTarget = true
     }
 
@@ -200,13 +192,13 @@ class WifiMonitorTest {
         whenever(connectionInfo.currentSsid()).thenReturn("Other")
         whenever(isAutoClockedIn()).thenReturn(true)
         whenever(wifiPreferences.wasConnectedToTarget).thenReturn(true)
-        whenever(autoClockOut()).thenReturn(true)
+        whenever(workSessionCoordinator.clockOut()).thenReturn(true)
 
         val job = launch { wifiMonitor.reconcile("Office") }
         advanceUntilIdle()
         job.join()
 
-        verify(autoClockOut).invoke()
+        verify(workSessionCoordinator).clockOut()
         verify(notificationHelper).showClockOutNotification()
     }
 
@@ -221,7 +213,7 @@ class WifiMonitorTest {
         advanceUntilIdle()
         job.join()
 
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 
     @Test
@@ -231,7 +223,7 @@ class WifiMonitorTest {
         wifiMonitor.reconcile("Office")
 
         verify(connectionInfo, never()).currentSsid()
-        verify(autoClockIn, never()).invoke()
-        verify(autoClockOut, never()).invoke()
+        verify(workSessionCoordinator, never()).autoClockIn()
+        verify(workSessionCoordinator, never()).clockOut()
     }
 }

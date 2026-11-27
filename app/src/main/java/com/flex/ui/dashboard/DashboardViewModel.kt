@@ -29,6 +29,8 @@ import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
+import com.flex.domain.usecase.ObserveYearContextUseCase
+import com.flex.domain.usecase.YearContext
 import com.flex.domain.usecase.YearContextResolver
 import com.flex.domain.model.YearClosing
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -62,8 +65,9 @@ data class VacationInfo(
 }
 
 data class DashboardUiState(
-    val selectedYear: Int = LocalDate.now().year,
-    val selectedYearMonth: YearMonth = YearMonth.now(),
+    val selectedYear: Int = 2026,
+    val selectedYearMonth: YearMonth = YearMonth.of(2026, 1),
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
     val quotaStatus: QuotaStatus = QuotaStatus(),
     val projectedQuotaStatus: QuotaStatus = QuotaStatus(),
     val flextimeBalance: FlextimeBalance = FlextimeBalance(),
@@ -87,8 +91,8 @@ data class DashboardUiState(
 }
 
 private data class DateSelection(
-    val year: Int = LocalDate.now().year,
-    val yearMonth: YearMonth = YearMonth.now()
+    val year: Int = 2026,
+    val yearMonth: YearMonth = YearMonth.of(2026, 1)
 )
 
 @HiltViewModel
@@ -102,7 +106,8 @@ class DashboardViewModel @Inject constructor(
     private val calculateDashboardMetrics: CalculateDashboardMetricsUseCase = CalculateDashboardMetricsUseCase(CalculateDayWorkTimeUseCase()),
     private val calculateAnalytics: CalculateAnalyticsUseCase = CalculateAnalyticsUseCase(CalculateDayWorkTimeUseCase(), calculateFlextime),
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime)
+    private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
+    private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)
 ) : ViewModel() {
 
     private val _dateSelection = MutableStateFlow(
@@ -128,63 +133,34 @@ class DashboardViewModel @Inject constructor(
             }.flatMapLatest { (dateSelection, settings, closings) ->
                 val (year, yearMonth) = dateSelection
                 val closingsByYear = closings.associateBy { it.year }
-                val extraYearsFlow = when {
-                    year > settings.settingsYear -> {
-                        if (year == settings.settingsYear + 1) {
-                            runCatching { workDayRepository.getWorkDaysForYear(settings.settingsYear) }.getOrNull()
-                                ?: kotlinx.coroutines.flow.flowOf(emptyList())
-                        } else {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(settings.settingsYear, 1, 1),
-                                    LocalDate.of(year - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: kotlinx.coroutines.flow.flowOf(emptyList())
-                        }
+                settingsRepository.getWorkTimeRules().flatMapLatest { workTimeRules ->
+                    combine(
+                        getMonthWorkDays(yearMonth),
+                        settingsRepository.getQuotaRules(),
+                        observeYearContext.observeResolvedSettings(
+                            targetYear = year,
+                            settings = settings,
+                            closingsByYear = closingsByYear,
+                            workTimeRules = workTimeRules,
+                            includeForwardBalances = true
+                        )
+                    ) { monthDays, rules, yearContext ->
+                        arrayOf(monthDays, yearContext, rules, workTimeRules, settings, year, yearMonth)
                     }
-                    year < settings.settingsYear && closingsByYear[year] == null -> {
-                        val anchorYear = closingsByYear.keys
-                            .filter { it > year && it < settings.settingsYear }
-                            .minOrNull() ?: settings.settingsYear
-                        if (anchorYear > year + 1) {
-                            runCatching {
-                                workDayRepository.getWorkDaysInRange(
-                                    LocalDate.of(year + 1, 1, 1),
-                                    LocalDate.of(anchorYear - 1, 12, 31)
-                                )
-                            }.getOrNull() ?: kotlinx.coroutines.flow.flowOf(emptyList())
-                        } else {
-                            kotlinx.coroutines.flow.flowOf(emptyList())
-                        }
-                    }
-                    else -> kotlinx.coroutines.flow.flowOf(emptyList())
                 }
-                combine(
-                    getMonthWorkDays(yearMonth),
-                    workDayRepository.getWorkDaysForYear(year),
-                    settingsRepository.getQuotaRules(),
-                    settingsRepository.getWorkTimeRules(),
-                    extraYearsFlow
-                ) { arr ->
-                    @Suppress("UNCHECKED_CAST")
-                    val monthDays = arr[0] as List<WorkDay>
-                    @Suppress("UNCHECKED_CAST")
-                    val yearDays = arr[1] as List<WorkDay>
-                    @Suppress("UNCHECKED_CAST")
-                    val rules = arr[2] as List<QuotaRule>
-                    @Suppress("UNCHECKED_CAST")
-                    val workTimeRules = arr[3] as List<WorkTimeRule>
-                    @Suppress("UNCHECKED_CAST")
-                    val extraDays = arr[4] as List<WorkDay>
-                    val extraByYear = extraDays.groupBy { it.date.year }
-                    val effectiveSettings = yearContextResolver.resolveSettingsForYear(
-                        targetYear = year,
-                        settings = settings,
-                        closingsByYear = closingsByYear,
-                        workDaysLookup = { y -> if (y == year) yearDays else extraByYear[y].orEmpty() },
-                        workTimeRules = workTimeRules,
-                        includeForwardBalances = true
-                    )
+            }.collect { arr ->
+                @Suppress("UNCHECKED_CAST")
+                val monthDays = arr[0] as List<WorkDay>
+                val yearContext = arr[1] as YearContext
+                val effectiveSettings = yearContext.effectiveSettings
+                val yearDays = yearContext.targetYearDays
+                @Suppress("UNCHECKED_CAST")
+                val rules = arr[2] as List<QuotaRule>
+                @Suppress("UNCHECKED_CAST")
+                val workTimeRules = arr[3] as List<WorkTimeRule>
+                val settings = arr[4] as Settings
+                val year = arr[5] as Int
+                val yearMonth = arr[6] as YearMonth
 
                     val rule = settingsRepository.getQuotaRuleForMonth(yearMonth, rules)
                     val qPercent = rule?.officeQuotaPercent ?: settings.officeQuotaPercent
@@ -194,7 +170,7 @@ class DashboardViewModel @Inject constructor(
                     val actualQuota = calculateQuota(actualMonthDays, settings, yearMonth, qPercent, qDays, workTimeRules)
 
                     val preparedMonthDays = monthDays.map { day ->
-                        if (day.isPlanned && day.timeBlocks.isEmpty() && day.dayType in setOf(DayType.WORK, DayType.BUSINESS_TRIP, DayType.SATURDAY_BONUS)) {
+                        if (day.isPlanned && day.timeBlocks.isEmpty() && day.dayType.isWorkLike) {
                             val wtr = settingsRepository.getWorkTimeRuleForDate(day.date, workTimeRules)
                             val dailyTarget = wtr?.dailyWorkMinutes ?: settings.dailyWorkMinutes
                             val start = settings.defaultStartTime
@@ -274,47 +250,47 @@ class DashboardViewModel @Inject constructor(
                         workTimeRules = workTimeRules
                     ).flextimeSeries
 
-                    DashboardUiState(
-                        selectedYear = year,
-                        selectedYearMonth = yearMonth,
-                        quotaStatus = actualQuota,
-                        projectedQuotaStatus = projectedQuota,
-                        flextimeBalance = flextime,
-                        vacationInfo = VacationInfo(
-                            annualDays = effectiveSettings.annualVacationDays,
-                            usedVacationDays = usedVacation,
-                            carryOverDays = effectiveSettings.carryOverVacationDays,
-                            specialDays = effectiveSettings.specialVacationDays,
-                            usedSpecialDays = usedSpecial,
-                            plannedVacationDays = plannedVacation,
-                            plannedSpecialDays = plannedSpecial,
-                            isSpecialPaidOut = effectiveSettings.specialVacationPaidOut,
-                            canModifySpecialVacationPayout = (year == settings.settingsYear)
-                        ),
-                        settings = settings,
-                        effectiveQuotaPercent = qPercent,
-                        effectiveQuotaMinDays = qDays,
-                        totalWorkMinutes = totalMin,
-                        requiredOfficeMinutes = requiredMin,
-                        sickDays = sickDays,
-                        forecast = forecast,
-                        upcomingEvents = upcomingEvents,
-                        workHabits = habits,
-                        currentWeekStatus = currentWeekStatus,
-                        absenceSummary = absenceSummary,
-                        monthFlextimeSeries = monthFlextime,
-                        yearFlextimeSeries = yearFlextime,
-                        selectedFlextimePeriod = _uiState.value.selectedFlextimePeriod
-                    )
-                }
-            }.collect { state ->
-                _uiState.value = state
+                    _uiState.update { current ->
+                        DashboardUiState(
+                            selectedYear = year,
+                            selectedYearMonth = yearMonth,
+                            today = today,
+                            quotaStatus = actualQuota,
+                            projectedQuotaStatus = projectedQuota,
+                            flextimeBalance = flextime,
+                            vacationInfo = VacationInfo(
+                                annualDays = effectiveSettings.annualVacationDays,
+                                usedVacationDays = usedVacation,
+                                carryOverDays = effectiveSettings.carryOverVacationDays,
+                                specialDays = effectiveSettings.specialVacationDays,
+                                usedSpecialDays = usedSpecial,
+                                plannedVacationDays = plannedVacation,
+                                plannedSpecialDays = plannedSpecial,
+                                isSpecialPaidOut = effectiveSettings.specialVacationPaidOut,
+                                canModifySpecialVacationPayout = (year == settings.settingsYear)
+                            ),
+                            settings = settings,
+                            effectiveQuotaPercent = qPercent,
+                            effectiveQuotaMinDays = qDays,
+                            totalWorkMinutes = totalMin,
+                            requiredOfficeMinutes = requiredMin,
+                            sickDays = sickDays,
+                            forecast = forecast,
+                            upcomingEvents = upcomingEvents,
+                            workHabits = habits,
+                            currentWeekStatus = currentWeekStatus,
+                            absenceSummary = absenceSummary,
+                            monthFlextimeSeries = monthFlextime,
+                            yearFlextimeSeries = yearFlextime,
+                            selectedFlextimePeriod = current.selectedFlextimePeriod
+                        )
+                    }
             }
         }
     }
 
     fun selectFlextimePeriod(period: FlextimeChartPeriod) {
-        _uiState.value = _uiState.value.copy(selectedFlextimePeriod = period)
+        _uiState.update { it.copy(selectedFlextimePeriod = period) }
     }
 
     fun previousYear() {
