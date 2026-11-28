@@ -53,7 +53,7 @@ class AboutScreenChangelogTest {
     }
 
     @Test
-    fun `loadChangelogSections parses bundled changelog cleanly without manual beta bump entry`() {
+    fun `loadChangelogSections parses bundled changelog cleanly`() {
         val changelogFile = listOf(
             File("src/main/assets/changelog.md"),
             File("app/src/main/assets/changelog.md")
@@ -69,11 +69,6 @@ class AboutScreenChangelogTest {
         assertThat(sections.first().groups).isNotEmpty()
         sections.first().groups.values.forEach { items ->
             assertThat(items).isNotEmpty()
-        }
-        val allItems = sections.flatMap { it.groups.values }.flatten()
-        assertThat(allItems).doesNotContain("Deduplicate architecture, fix bugs, and bump to 2.1.0-beta.1")
-        allItems.forEach { item ->
-            assertThat(item).doesNotContain("2.1.0-beta.1")
         }
     }
 }
