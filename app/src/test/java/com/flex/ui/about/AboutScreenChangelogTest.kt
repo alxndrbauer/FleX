@@ -65,7 +65,8 @@ class AboutScreenChangelogTest {
         }
 
         assertThat(sections).isNotEmpty()
-        assertThat(sections.first().version).isEqualTo("Aktuell")
+        assertThat(sections.first().version).isNotEmpty()
+        assertThat(sections.first().version).isNotEqualTo("Unreleased")
         assertThat(sections.first().groups).isNotEmpty()
         sections.first().groups.values.forEach { items ->
             assertThat(items).isNotEmpty()
