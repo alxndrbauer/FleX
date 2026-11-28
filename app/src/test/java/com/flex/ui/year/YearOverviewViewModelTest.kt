@@ -16,6 +16,7 @@ import com.flex.support.TestDates
 import com.flex.support.fixedClock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -161,5 +162,36 @@ class YearOverviewViewModelTest : BaseUnitTest() {
         assertThat(maySummary.homeOfficeDays).isEqualTo(1)
         assertThat(maySummary.vacationDays).isEqualTo(1)
         assertThat(maySummary.totalWorkMinutes).isEqualTo(960L)
+    }
+
+    @Test
+    fun `explicit Clock determines initial year and today`() = runTest {
+        val customDate = LocalDate.of(2028, 3, 15)
+        whenever(getSettings()).thenReturn(emptyFlow())
+
+        val coldViewModel = YearOverviewViewModel(
+            workDayRepository = workDayRepository,
+            getSettings = getSettings,
+            calculateDayWorkTime = calculateDayWorkTime,
+            settingsRepository = settingsRepository,
+            clock = fixedClock(date = customDate)
+        )
+
+        assertThat(coldViewModel.uiState.value.year).isEqualTo(2028)
+        assertThat(coldViewModel.uiState.value.today).isEqualTo(customDate)
+        assertThat(coldViewModel.uiState.value.summary.year).isEqualTo(2028)
+
+        whenever(getSettings()).thenReturn(flowOf(testSettings))
+        val viewModel = YearOverviewViewModel(
+            workDayRepository = workDayRepository,
+            getSettings = getSettings,
+            calculateDayWorkTime = calculateDayWorkTime,
+            settingsRepository = settingsRepository,
+            clock = fixedClock(date = customDate)
+        )
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.year).isEqualTo(2028)
+        assertThat(viewModel.uiState.value.today).isEqualTo(customDate)
     }
 }

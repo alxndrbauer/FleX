@@ -147,4 +147,109 @@ class CalculateMonthTotalsUseCaseTest {
 
         assertThat(totals.actualWorkedMinutes).isEqualTo(241L)
     }
+
+    @Test
+    fun `weekend credit day with empty workTimeRules gives zero creditMinutes`() {
+        val month = YearMonth.of(2026, 10)
+        val saturdayVacation = WorkDay(
+            id = 1L,
+            date = LocalDate.of(2026, 10, 17), // Saturday
+            dayType = DayType.VACATION
+        )
+        val sundaySick = WorkDay(
+            id = 2L,
+            date = LocalDate.of(2026, 10, 18), // Sunday
+            dayType = DayType.SICK_DAY
+        )
+
+        val totals = useCase(
+            month = month,
+            daysForCalc = listOf(saturdayVacation, sundaySick),
+            settings = Settings(dailyWorkMinutes = 420),
+            workTimeRules = emptyList(),
+            today = TestDates.FRIDAY,
+            isCurrentOrPast = true
+        )
+
+        assertThat(totals.creditMinutes).isEqualTo(0L)
+        assertThat(totals.workedMinutes).isEqualTo(0L)
+    }
+
+    @Test
+    fun `credit day on public holiday does not double-credit with holidayCreditMinutes`() {
+        val month = YearMonth.of(2026, 5)
+        val holidayVacation = WorkDay(
+            id = 1L,
+            date = LocalDate.of(2026, 5, 1), // Friday, Tag der Arbeit
+            dayType = DayType.VACATION
+        )
+
+        val totals = useCase(
+            month = month,
+            daysForCalc = listOf(holidayVacation),
+            settings = Settings(dailyWorkMinutes = 426),
+            workTimeRules = emptyList(),
+            today = LocalDate.of(2026, 5, 10),
+            isCurrentOrPast = true
+        )
+
+        assertThat(totals.creditMinutes).isEqualTo(0L)
+        assertThat(totals.holidayCreditMinutes).isEqualTo(426L)
+        assertThat(totals.workedMinutes).isEqualTo(426L)
+    }
+
+    @Test
+    fun `mixed WorkTimeRule dates apply per-date daily target and workDays`() {
+        val month = YearMonth.of(2026, 5)
+        val janRule = WorkTimeRule(
+            id = 1L,
+            validFrom = YearMonth.of(2026, 1),
+            dailyWorkMinutes = 420,
+            monthlyWorkMinutes = 0,
+            workDays = setOf(
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY,
+                DayOfWeek.FRIDAY
+            )
+        )
+        val mayRule = WorkTimeRule(
+            id = 2L,
+            validFrom = YearMonth.of(2026, 5),
+            dailyWorkMinutes = 480,
+            monthlyWorkMinutes = 0,
+            workDays = setOf(
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY
+            )
+        )
+        val mondayVacation = WorkDay(
+            id = 1L,
+            date = LocalDate.of(2026, 5, 4), // Monday (workday under May rule)
+            dayType = DayType.VACATION
+        )
+        val fridayVacation = WorkDay(
+            id = 2L,
+            date = LocalDate.of(2026, 5, 8), // Friday (non-workday under May rule)
+            dayType = DayType.VACATION
+        )
+
+        val totals = useCase(
+            month = month,
+            daysForCalc = listOf(mondayVacation, fridayVacation),
+            settings = Settings(dailyWorkMinutes = 420),
+            workTimeRules = listOf(janRule, mayRule),
+            today = LocalDate.of(2026, 5, 10),
+            isCurrentOrPast = true
+        )
+
+        // May 1 is Friday (non-workday under May rule) -> holidayCreditMinutes = 0
+        // Monday vacation uses May rule 480m; Friday vacation excluded
+        assertThat(totals.creditMinutes).isEqualTo(480L)
+        assertThat(totals.holidayCreditMinutes).isEqualTo(0L)
+        assertThat(totals.workedMinutes).isEqualTo(480L)
+    }
 }

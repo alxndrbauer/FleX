@@ -3,6 +3,7 @@ package com.flex.domain.usecase
 import com.flex.domain.model.DEFAULT_WORK_DAYS
 import com.flex.domain.model.DayType
 import com.flex.domain.model.Settings
+import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
@@ -537,4 +538,207 @@ class SyncPlannedDaysWithWorkTimeRuleUseCaseTest {
         assertThat(useCase.canSyncPlannedDays(listOf(day2), month, listOf(rule), settings)).isFalse()
         assertThat(useCase.detectPreviousDailyMinutes(listOf(day2), month, listOf(rule), settings)).isNull()
     }
+
+    @Test
+    fun `syncMonth preserves planned SATURDAY_BONUS when removeNonWorkDays is true`() = runTest {
+        val month = YearMonth.of(2026, 10)
+        val saturday = month.atDay(10) // Saturday
+        val existingBlock = TimeBlock(
+            id = 30L,
+            workDayId = 3L,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(15, 0), // 420m
+            isDuration = true
+        )
+        val saturdayBonusDay = WorkDay(
+            id = 3L,
+            date = saturday,
+            dayType = DayType.SATURDAY_BONUS,
+            isPlanned = true,
+            timeBlocks = listOf(existingBlock)
+        )
+        val rule = WorkTimeRule(
+            id = 1L,
+            validFrom = month,
+            dailyWorkMinutes = 480,
+            monthlyWorkMinutes = 0,
+            workDays = DEFAULT_WORK_DAYS
+        )
+        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(listOf(rule)))
+        whenever(workDayRepository.getWorkDaysForMonth(month)).thenReturn(flowOf(listOf(saturdayBonusDay)))
+
+        val result = useCase.syncMonth(month, removeNonWorkDays = true)
+
+        assertThat(result.removedDaysCount).isEqualTo(0)
+        assertThat(result.updatedDaysCount).isEqualTo(1)
+        verify(workDayRepository, never()).deleteWorkDay(any())
+        verify(workDayRepository).deleteTimeBlock(existingBlock)
+        verify(workDayRepository).saveTimeBlock(any())
+    }
+
+    @Test
+    fun `canSyncPlannedDays returns false for planned SATURDAY_BONUS that already matches target`() {
+        val month = YearMonth.of(2026, 10)
+        val saturday = month.atDay(10)
+        val settings = Settings(dailyWorkMinutes = 420)
+        val rule = WorkTimeRule(
+            id = 1L,
+            validFrom = month,
+            dailyWorkMinutes = 480,
+            monthlyWorkMinutes = 0,
+            workDays = DEFAULT_WORK_DAYS
+        )
+        val saturdayBonusDay = WorkDay(
+            id = 3L,
+            date = saturday,
+            dayType = DayType.SATURDAY_BONUS,
+            isPlanned = true,
+            timeBlocks = listOf(
+                TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true)
+            )
+        )
+
+        val canSync = useCase.canSyncPlannedDays(listOf(saturdayBonusDay), month, listOf(rule), settings)
+
+        assertThat(canSync).isFalse()
+    }
+
+    @Test
+    fun `syncMonth uses isBusinessTrip when checking planned BUSINESS_TRIP over 10h`() = runTest {
+        val month = YearMonth.of(2026, 10)
+        val monday = month.atDay(5)
+        val tripBlock = TimeBlock(
+            id = 40L,
+            workDayId = 4L,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(19, 0), // 660m duration (> 600m MAX_WORK_MINUTES)
+            isDuration = true
+        )
+        val tripDay = WorkDay(
+            id = 4L,
+            date = monday,
+            dayType = DayType.BUSINESS_TRIP,
+            isPlanned = true,
+            timeBlocks = listOf(tripBlock)
+        )
+        val rule = WorkTimeRule(
+            id = 1L,
+            validFrom = month,
+            dailyWorkMinutes = 660,
+            monthlyWorkMinutes = 0
+        )
+        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(listOf(rule)))
+        whenever(workDayRepository.getWorkDaysForMonth(month)).thenReturn(flowOf(listOf(tripDay)))
+
+        val result = useCase.syncMonth(month)
+
+        assertThat(result.updatedDaysCount).isEqualTo(0)
+        assertThat(result.untouchedCustomDaysCount).isEqualTo(0)
+        verify(workDayRepository, never()).deleteTimeBlock(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+    }
+
+    @Test
+    fun `canSyncPlannedDays returns true when planned work day has empty timeBlocks`() {
+        val month = YearMonth.of(2026, 10)
+        val settings = Settings(dailyWorkMinutes = 420)
+        val rule = WorkTimeRule(id = 1L, validFrom = month, dailyWorkMinutes = 480, monthlyWorkMinutes = 0)
+        val emptyDay = WorkDay(
+            id = 5L,
+            date = month.atDay(5),
+            dayType = DayType.WORK,
+            isPlanned = true,
+            timeBlocks = emptyList()
+        )
+
+        val canSync = useCase.canSyncPlannedDays(listOf(emptyDay), month, listOf(rule), settings)
+
+        assertThat(canSync).isTrue()
+    }
+
+    @Test
+    fun `syncMonth removes planned day on public holiday even when removeNonWorkDays is false`() = runTest {
+        val month = YearMonth.of(2026, 5)
+        val holiday = LocalDate.of(2026, 5, 1) // Friday, Tag der Arbeit
+        val settings = Settings(dailyWorkMinutes = 420)
+        val rule = WorkTimeRule(id = 1L, validFrom = month, dailyWorkMinutes = 480, monthlyWorkMinutes = 0)
+        val plannedHoliday = WorkDay(
+            id = 6L,
+            date = holiday,
+            dayType = DayType.WORK,
+            isPlanned = true,
+            timeBlocks = listOf(
+                TimeBlock(
+                    id = 60L,
+                    workDayId = 6L,
+                    startTime = LocalTime.of(8, 0),
+                    endTime = LocalTime.of(15, 0),
+                    isDuration = true
+                )
+            )
+        )
+
+        assertThat(useCase.canSyncPlannedDays(listOf(plannedHoliday), month, listOf(rule), settings)).isTrue()
+
+        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(listOf(rule)))
+        whenever(workDayRepository.getWorkDaysForMonth(month)).thenReturn(flowOf(listOf(plannedHoliday)))
+
+        val result = useCase.syncMonth(month, removeNonWorkDays = false)
+
+        assertThat(result.removedDaysCount).isEqualTo(1)
+        assertThat(result.updatedDaysCount).isEqualTo(0)
+        verify(workDayRepository).deleteWorkDay(plannedHoliday)
+        verify(workDayRepository, never()).saveTimeBlock(any())
+    }
+
+    @Test
+    fun `syncMonth updates standard and empty timeBlocks days when previousDailyMinutes is set`() = runTest {
+        val month = YearMonth.of(2026, 10)
+        val settings = Settings(dailyWorkMinutes = 480, defaultStartTime = LocalTime.of(8, 0))
+        val rules = listOf(WorkTimeRule(id = 1L, validFrom = month, dailyWorkMinutes = 360, monthlyWorkMinutes = 0))
+        val days = listOf(plannedDay(7L, month.atDay(5), 16), plannedDay(8L, month.atDay(6)))
+        val prev = useCase.detectPreviousDailyMinutes(days, month, rules, settings)
+        assertThat(prev).isEqualTo(480)
+        whenever(getSettings()).thenReturn(flowOf(settings))
+        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(rules))
+        whenever(workDayRepository.getWorkDaysForMonth(month)).thenReturn(flowOf(days))
+        val result = useCase.syncMonth(month, removeNonWorkDays = false, previousDailyMinutes = prev)
+        assertThat(result).isEqualTo(SyncPlannedDaysResult(updatedDaysCount = 2, 0, 0))
+        val captor = argumentCaptor<TimeBlock>()
+        verify(workDayRepository, times(2)).saveTimeBlock(captor.capture())
+        val updatedDays = days.map { d -> d.copy(timeBlocks = captor.allValues.filter { it.workDayId == d.id }) }
+        assertThat(useCase.canSyncPlannedDays(updatedDays, month, rules, settings)).isFalse()
+    }
+
+    @Test
+    fun `detectPreviousDailyMinutes ignores empty timeBlocks days when multiple empty days exist`() {
+        val m = YearMonth.of(2026, 10)
+        val rules = listOf(WorkTimeRule(id = 1L, validFrom = m, dailyWorkMinutes = 360, monthlyWorkMinutes = 0))
+        val days = listOf(plannedDay(9L, m.atDay(5), 15), plannedDay(10L, m.atDay(6)), plannedDay(11L, m.atDay(7)))
+        val stdSettings = Settings(dailyWorkMinutes = 420)
+        assertThat(useCase.detectPreviousDailyMinutes(days, m, rules, Settings(dailyWorkMinutes = 480))).isNull()
+        assertThat(useCase.detectPreviousDailyMinutes(days, m, rules, stdSettings)).isEqualTo(420)
+    }
 }
+
+private fun plannedDay(
+    id: Long,
+    date: LocalDate,
+    endHour: Int? = null
+): WorkDay = WorkDay(
+    id = id,
+    date = date,
+    dayType = DayType.WORK,
+    isPlanned = true,
+    timeBlocks = endHour?.let {
+        listOf(
+            TimeBlock(
+                id = id * 10,
+                workDayId = id,
+                startTime = LocalTime.of(8, 0),
+                endTime = LocalTime.of(it, 0),
+                isDuration = true
+            )
+        )
+    } ?: emptyList()
+)

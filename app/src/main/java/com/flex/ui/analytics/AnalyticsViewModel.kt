@@ -71,10 +71,17 @@ class AnalyticsViewModel @Inject constructor(
     )
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState())
+    private val initialToday = LocalDate.now(clock)
+
+    private val _uiState = MutableStateFlow(
+        AnalyticsUiState(
+            timeRange = TimeRange.Month(YearMonth.from(initialToday)),
+            today = initialToday
+        )
+    )
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
-    private val _timeRange = MutableStateFlow<TimeRange>(TimeRange.Month(YearMonth.now(clock)))
+    private val _timeRange = MutableStateFlow<TimeRange>(TimeRange.Month(YearMonth.from(initialToday)))
 
     init {
         loadAnalyticsData()

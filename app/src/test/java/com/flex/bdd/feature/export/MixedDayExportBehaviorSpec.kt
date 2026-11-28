@@ -12,6 +12,7 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
+import com.flex.support.fixedClock
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -30,7 +31,7 @@ import java.time.YearMonth
 class MixedDayExportBehaviorSpec : BehaviorSpec({
 
     val calculateDayWorkTime = CalculateDayWorkTimeUseCase()
-    val exportService = ExportService()
+    val exportService = ExportService(fixedClock())
 
     val testMonth = YearMonth.of(2026, 9)
     val defaultSettings = Settings(

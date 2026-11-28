@@ -141,4 +141,46 @@ class BuildYearOverviewUseCaseTest {
         assertThat(result.heatmapEntries[friday]?.isScheduledWorkDay).isFalse()
         assertThat(result.heatmapEntries[friday]?.dailyTargetMinutes).isEqualTo(480)
     }
+
+    @Test
+    fun `calculateOfficeAndHoDays ignores negative duration time block`() {
+        val currentMonth = YearMonth.from(TestDates.FRIDAY)
+        val settings = Settings(dailyWorkMinutes = 420, settingsYear = 2026)
+        val day = WorkDay(
+            id = 1L,
+            date = LocalDate.of(2026, 10, 5),
+            dayType = DayType.WORK,
+            location = WorkLocation.OFFICE,
+            timeBlocks = listOf(
+                TimeBlock(
+                    startTime = LocalTime.of(8, 0),
+                    endTime = LocalTime.of(10, 0),
+                    location = WorkLocation.HOME_OFFICE
+                ),
+                TimeBlock(
+                    startTime = LocalTime.of(17, 0),
+                    endTime = LocalTime.of(9, 0),
+                    location = WorkLocation.HOME_OFFICE
+                ),
+                TimeBlock(
+                    startTime = LocalTime.of(10, 0),
+                    endTime = LocalTime.of(10, 30),
+                    location = WorkLocation.OFFICE
+                )
+            )
+        )
+
+        val result = useCase(
+            year = 2026,
+            workDays = listOf(day),
+            settings = settings,
+            workTimeRules = emptyList(),
+            closings = emptyList(),
+            currentMonth = currentMonth
+        )
+
+        // Valid HO = 120m >= valid Office = 30m (negative -480m block ignored)
+        assertThat(result.summary.homeOfficeWorkDays).isEqualTo(1)
+        assertThat(result.summary.officeWorkDays).isEqualTo(0)
+    }
 }

@@ -1,9 +1,13 @@
 package com.flex.ui.month
 
+import android.util.Log
 import com.flex.domain.model.DayType
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.ui.format.TimeFormatters
+import java.time.format.DateTimeParseException
+
+private const val TAG = "EditDayDialogState"
 
 /**
  * Per-block editor state for EditDayDialog.
@@ -102,7 +106,8 @@ private fun calculateDefaultEndTime(startTimeStr: String, dailyWorkMinutes: Int)
     return try {
         val startTime = java.time.LocalTime.parse(startTimeStr, TimeFormatters.TIME_HH_MM)
         startTime.plusMinutes(dailyWorkMinutes.toLong()).format(TimeFormatters.TIME_HH_MM)
-    } catch (e: Exception) {
+    } catch (e: DateTimeParseException) {
+        Log.w(TAG, "Invalid default start time: $startTimeStr", e)
         "00:00"
     }
 }

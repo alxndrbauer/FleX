@@ -9,6 +9,12 @@ import com.flex.support.TestDates
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.verify
 import java.time.LocalTime
 
 class CalculateDailyOvertimeTimelineUseCaseTest {
@@ -72,5 +78,47 @@ class CalculateDailyOvertimeTimelineUseCaseTest {
 
         // Before first day in month returns overtimeAtStart
         assertThat(timeline.overtimeMinutesBefore(TestDates.FRIDAY)).isEqualTo(100L)
+    }
+
+    @Test
+    fun `timeline delegates per-day calculation directly to calculateDayDelta without Int truncation`() {
+        val spyFlextime = spy(CalculateFlextimeUseCase(CalculateDayWorkTimeUseCase()))
+        val spiedUseCase = CalculateDailyOvertimeTimelineUseCase(spyFlextime)
+        val settings = Settings(dailyWorkMinutes = 420, initialFlextimeMinutes = 0, initialOvertimeMinutes = 0)
+        val saturdayBonus = WorkDay(
+            date = TestDates.SATURDAY,
+            dayType = DayType.SATURDAY_BONUS,
+            timeBlocks = listOf(
+                TimeBlock(
+                    workDayId = 1,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(13, 0),
+                    isDuration = true,
+                    location = WorkLocation.OFFICE
+                )
+            )
+        )
+
+        val timeline = spiedUseCase(
+            previousDays = emptyList(),
+            monthDays = listOf(saturdayBonus),
+            settings = settings,
+            workTimeRules = emptyList()
+        )
+
+        verify(spyFlextime, never()).invoke(
+            workDays = eq(listOf(saturdayBonus)),
+            settings = any(),
+            yearMonth = anyOrNull(),
+            workTimeRules = any()
+        )
+        verify(spyFlextime).calculateDayDelta(
+            day = eq(saturdayBonus),
+            settings = eq(settings),
+            availableOvertimeBefore = eq(0L),
+            workTimeRules = any()
+        )
+        assertThat(timeline.dailyFlextimeByDate[TestDates.SATURDAY]).isEqualTo(240L)
+        assertThat(timeline.overtimeAfterDate[TestDates.SATURDAY]).isEqualTo(120L)
     }
 }

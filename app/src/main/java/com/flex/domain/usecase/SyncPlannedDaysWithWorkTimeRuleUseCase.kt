@@ -1,6 +1,7 @@
 package com.flex.domain.usecase
 
-import com.flex.domain.model.DEFAULT_WORK_DAYS
+import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
 import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.model.TimeBlock
@@ -8,7 +9,6 @@ import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkTimeRule
 import com.flex.domain.model.effectiveDailyTarget
 import com.flex.domain.model.effectiveWorkDays
-import com.flex.domain.model.getRuleForMonth
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import kotlinx.coroutines.flow.first
@@ -42,46 +42,35 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
             listOfNotNull(previousDailyMinutes)
         ).toSet()
 
-        val effectivePreviousDailyMinutes = previousDailyMinutes?.takeIf { prev ->
-            prev != rules.effectiveDailyTarget(month.atDay(1), settings)
-        }
-
         for (day in plannedDays) {
             val activeWorkDays = rules.effectiveWorkDays(day.date)
             val targetDailyMinutes = rules.effectiveDailyTarget(day.date, settings)
+            val isPublicHoliday = PublicHolidays.isHoliday(day.date)
+            val isNonWorkDay = day.date.dayOfWeek !in activeWorkDays &&
+                day.dayType != DayType.SATURDAY_BONUS
 
-            if (removeNonWorkDays && day.date.dayOfWeek !in activeWorkDays) {
+            if (isPublicHoliday || (removeNonWorkDays && isNonWorkDay)) {
                 workDayRepository.deleteWorkDay(day)
                 removedCount++
             } else {
-                val currentNetMinutes = calculateDayWorkTime(day.timeBlocks).netMinutes
+                val currentNetMinutes = netMinutesFor(day)
                 if (currentNetMinutes == targetDailyMinutes.toLong() && day.timeBlocks.isNotEmpty()) {
                     // Tag entspricht bereits der aktuellen Regel
                     continue
                 }
 
-                val duration = currentNetMinutes.toInt()
-                val isStandard = if (effectivePreviousDailyMinutes != null) {
-                    duration == effectivePreviousDailyMinutes || duration in knownStandardDurations
-                } else {
-                    day.timeBlocks.isEmpty() || duration in knownStandardDurations
-                }
+                val isStandard = isStandardDuration(
+                    day = day,
+                    currentNetMinutes = currentNetMinutes,
+                    targetDailyMinutes = targetDailyMinutes,
+                    previousDailyMinutes = previousDailyMinutes,
+                    knownStandardDurations = knownStandardDurations
+                )
 
                 if (!isStandard) {
                     untouchedCustomCount++
                 } else {
-                    day.timeBlocks.forEach { workDayRepository.deleteTimeBlock(it) }
-                    val start = settings.defaultStartTime
-                    val end = start.plusMinutes(targetDailyMinutes.toLong())
-                    workDayRepository.saveTimeBlock(
-                        TimeBlock(
-                            workDayId = day.id,
-                            startTime = start,
-                            endTime = end,
-                            isDuration = true,
-                            location = day.location
-                        )
-                    )
+                    replacePlannedTimeBlock(day, settings, targetDailyMinutes)
                     updatedCount++
                 }
             }
@@ -148,14 +137,23 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
         workTimeRules: List<WorkTimeRule>,
         settings: Settings
     ): Boolean {
-        val plannedWorkDays = days.filter { it.isPlanned && it.dayType.isWorkLike }
+        val plannedWorkDays = days.filter {
+            it.isPlanned && it.dayType.isWorkLike && YearMonth.from(it.date) == month
+        }
         if (plannedWorkDays.isEmpty()) return false
 
-        val rule = workTimeRules.getRuleForMonth(month)
-        val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-        if (plannedWorkDays.any { it.date.dayOfWeek !in activeWorkDays }) return true
+        if (plannedWorkDays.any {
+                PublicHolidays.isHoliday(it.date) ||
+                    (it.date.dayOfWeek !in workTimeRules.effectiveWorkDays(it.date) &&
+                        it.dayType != DayType.SATURDAY_BONUS)
+            }
+        ) {
+            return true
+        }
 
-        return syncCandidateGroups(plannedWorkDays, month, workTimeRules, settings).isNotEmpty()
+        if (plannedWorkDays.any { it.timeBlocks.isEmpty() }) return true
+
+        return syncCandidateGroups(plannedWorkDays, workTimeRules, settings).isNotEmpty()
     }
 
     /**
@@ -168,27 +166,74 @@ class SyncPlannedDaysWithWorkTimeRuleUseCase @Inject constructor(
         workTimeRules: List<WorkTimeRule>,
         settings: Settings
     ): Int? {
-        val plannedWorkDays = days.filter { it.isPlanned && it.dayType.isWorkLike }
-        return syncCandidateGroups(plannedWorkDays, month, workTimeRules, settings)
+        val plannedWorkDays = days.filter {
+            it.isPlanned && it.dayType.isWorkLike && YearMonth.from(it.date) == month
+        }
+        return syncCandidateGroups(plannedWorkDays, workTimeRules, settings)
             .maxByOrNull { it.value }
             ?.key
     }
 
     private fun syncCandidateGroups(
         plannedWorkDays: List<WorkDay>,
-        month: YearMonth,
         workTimeRules: List<WorkTimeRule>,
         settings: Settings
     ): Map<Int, Int> {
-        val rule = workTimeRules.getRuleForMonth(month)
-        val targetDailyMinutes = rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes
-        val knownStandardDurations = (workTimeRules.map { it.dailyWorkMinutes } + settings.dailyWorkMinutes).toSet()
+        val knownStandardDurations = (
+            workTimeRules.map { it.dailyWorkMinutes } + settings.dailyWorkMinutes
+            ).toSet()
 
         return plannedWorkDays
-            .map { calculateDayWorkTime(it.timeBlocks).netMinutes.toInt() }
-            .filter { it != targetDailyMinutes }
+            .filter { !PublicHolidays.isHoliday(it.date) && it.timeBlocks.isNotEmpty() }
+            .mapNotNull { day ->
+                val targetDailyMinutes = workTimeRules.effectiveDailyTarget(day.date, settings)
+                val netMinutes = netMinutesFor(day).toInt()
+                netMinutes.takeIf { it != targetDailyMinutes }
+            }
             .groupingBy { it }
             .eachCount()
             .filter { (duration, count) -> duration in knownStandardDurations || count > 1 }
     }
+
+    private fun isStandardDuration(
+        day: WorkDay,
+        currentNetMinutes: Long,
+        targetDailyMinutes: Int,
+        previousDailyMinutes: Int?,
+        knownStandardDurations: Set<Int>
+    ): Boolean {
+        val duration = currentNetMinutes.toInt()
+        val effectivePrevious = previousDailyMinutes?.takeIf { it != targetDailyMinutes }
+        return day.timeBlocks.isEmpty() || if (effectivePrevious != null) {
+            duration == effectivePrevious || duration in knownStandardDurations
+        } else {
+            duration in knownStandardDurations
+        }
+    }
+
+    private suspend fun replacePlannedTimeBlock(
+        day: WorkDay,
+        settings: Settings,
+        targetDailyMinutes: Int
+    ) {
+        day.timeBlocks.forEach { workDayRepository.deleteTimeBlock(it) }
+        val start = settings.defaultStartTime
+        val end = start.plusMinutes(targetDailyMinutes.toLong())
+        workDayRepository.saveTimeBlock(
+            TimeBlock(
+                workDayId = day.id,
+                startTime = start,
+                endTime = end,
+                isDuration = true,
+                location = day.location
+            )
+        )
+    }
+
+    private fun netMinutesFor(day: WorkDay): Long =
+        if (day.dayType == DayType.BUSINESS_TRIP) {
+            calculateDayWorkTime(day.timeBlocks, isBusinessTrip = true).netMinutes
+        } else {
+            calculateDayWorkTime(day.timeBlocks).netMinutes
+        }
 }

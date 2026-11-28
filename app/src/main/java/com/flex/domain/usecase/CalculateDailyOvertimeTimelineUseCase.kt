@@ -46,14 +46,14 @@ class CalculateDailyOvertimeTimelineUseCase @Inject constructor(
         val cumulativeFlextimeByDate = mutableMapOf<LocalDate, Long>()
 
         for (day in monthDays.sortedBy { it.date }) {
-            val step = calculateFlextime(
-                listOf(day),
-                settings.copy(initialFlextimeMinutes = 0, initialOvertimeMinutes = runningOvertime.toInt()),
-                null,
-                workTimeRules
+            val delta = calculateFlextime.calculateDayDelta(
+                day = day,
+                settings = settings,
+                availableOvertimeBefore = runningOvertime,
+                workTimeRules = workTimeRules
             )
-            val singleDayEarned = step.totalMinutes
-            runningOvertime = step.overtimeMinutes
+            val singleDayEarned = delta.flextimeDeltaMinutes
+            runningOvertime += delta.overtimeDeltaMinutes
             currentFlex += singleDayEarned
             overtimeAfterDate[day.date] = runningOvertime
             dailyFlextimeByDate[day.date] = singleDayEarned

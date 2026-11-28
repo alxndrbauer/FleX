@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.flex.domain.model.WeeklyWorkHours
+import java.util.Locale
 import com.flex.ui.theme.HomeOfficeColor
 import com.flex.ui.theme.OfficeColor
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -103,7 +104,7 @@ fun WeeklyWorkHoursChart(
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Ø ${String.format("%.1f", avgHours)}h / Woche",
+                text = formatAverageWeeklyHours(avgHours),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -124,3 +125,6 @@ fun WeeklyWorkHoursChart(
         )
     }
 }
+
+internal fun formatAverageWeeklyHours(avgHours: Double): String =
+    "Ø ${String.format(Locale.GERMAN, "%.1f", avgHours)}h / Woche"

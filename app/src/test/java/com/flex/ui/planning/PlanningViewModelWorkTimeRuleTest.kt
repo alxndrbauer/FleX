@@ -18,6 +18,7 @@ import com.flex.domain.usecase.BuildPrognosisDaysUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
@@ -80,6 +81,8 @@ class PlanningViewModelWorkTimeRuleTest : BaseUnitTest() {
             )
         }
         whenever(calculateFlextime(any(), any(), anyOrNull(), any())).thenReturn(FlextimeBalance())
+        whenever(calculateFlextime.calculateDayDelta(any(), any(), any(), any()))
+            .thenReturn(DayFlextimeDelta(0L, 0L))
         whenever(calculateDayWorkTime(any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(calculateDayWorkTime(any(), any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(buildPrognosisDays(any(), any(), any(), any())).thenAnswer { inv -> inv.getArgument(1) }

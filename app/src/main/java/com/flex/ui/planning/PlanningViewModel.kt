@@ -148,7 +148,7 @@ class PlanningViewModel @Inject constructor(
     private val calculateFlextime: CalculateFlextimeUseCase,
     private val buildPrognosisDays: BuildPrognosisDaysUseCase,
     private val syncPlannedDaysWithWorkTimeRuleUseCase: SyncPlannedDaysWithWorkTimeRuleUseCase,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
     private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver),
     private val calculateDailyOvertimeTimeline: CalculateDailyOvertimeTimelineUseCase = CalculateDailyOvertimeTimelineUseCase(calculateFlextime),
@@ -466,15 +466,22 @@ private data class PlanningConfig(
     }
 
     fun savePlannedHours(date: LocalDate, totalMinutes: Int) {
+        if (PublicHolidays.isHoliday(date)) return
         viewModelScope.launch {
             val existing = _uiState.value.workDays.find { it.date == date }
             val isReal = existing != null && !existing.isPlanned
+            val effectiveDayType = existing?.dayType ?: DayType.WORK
+            val effectiveLocation = if (effectiveDayType == DayType.BUSINESS_TRIP) {
+                WorkLocation.OFFICE
+            } else {
+                existing?.location ?: WorkLocation.HOME_OFFICE
+            }
             val workDayId = workDayRepository.saveWorkDay(
                 WorkDay(
                     id = existing?.id ?: 0,
                     date = date,
-                    location = existing?.location ?: WorkLocation.HOME_OFFICE,
-                    dayType = existing?.dayType ?: DayType.WORK,
+                    location = effectiveLocation,
+                    dayType = effectiveDayType,
                     isPlanned = !isReal,
                     note = existing?.note ?: ""
                 )
@@ -485,7 +492,13 @@ private data class PlanningConfig(
             val start = _uiState.value.settings.defaultStartTime
             val end = start.plusMinutes(totalMinutes.toLong())
             workDayRepository.saveTimeBlock(
-                TimeBlock(workDayId = workDayId, startTime = start, endTime = end, isDuration = true, location = existing?.location ?: WorkLocation.HOME_OFFICE)
+                TimeBlock(
+                    workDayId = workDayId,
+                    startTime = start,
+                    endTime = end,
+                    isDuration = true,
+                    location = effectiveLocation
+                )
             )
             closeDayEditor()
         }

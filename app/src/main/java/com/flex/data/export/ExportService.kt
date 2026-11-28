@@ -21,7 +21,6 @@ import javax.inject.Singleton
 class ExportService @Inject constructor(
     private val clock: Clock
 ) {
-    constructor() : this(Clock.systemDefaultZone())
 
     private val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -35,9 +34,12 @@ class ExportService @Inject constructor(
         val sb = StringBuilder()
         sb.append('\uFEFF') // UTF-8 BOM for Excel compatibility
 
-        sb.append("Datum;Tag;Typ;Ort;Start;Ende;Brutto;Pause;Netto;Soll;Differenz;Notiz\n")
+        CsvCellFormatter.appendRow(
+            sb, "Datum", "Tag", "Typ", "Ort", "Start", "Ende", "Brutto", "Pause", "Netto", "Soll", "Differenz", "Notiz"
+        )
 
         for (row in data.rows) {
+            val dateStr = row.date.format(dateFormatter)
             val dayName = row.date.format(dayNameFormatter)
             val typeLabel = row.dayType?.let { dayTypeLabel(it) } ?: "-"
             val startStr = row.startTime?.format(timeFormatter) ?: "-"
@@ -47,10 +49,8 @@ class ExportService @Inject constructor(
             val netStr = if (row.netMinutes > 0) formatDuration(row.netMinutes) else "-"
             val targetStr = if (row.targetMinutes > 0) formatDuration(row.targetMinutes.toLong()) else "-"
             val diff = row.netMinutes - row.targetMinutes
-            val diffStr = if (row.targetMinutes > 0 || row.netMinutes > 0) {
-                formatSignedDuration(diff)
-            } else "-"
-            val noteStr = row.note?.replace(";", ",") ?: ""
+            val diffStr = if (row.targetMinutes > 0 || row.netMinutes > 0) formatSignedDuration(diff) else "-"
+            val noteStr = CsvCellFormatter.sanitizeNote(row.note)
 
             if (row.hasMultipleLocations && row.blocks.isNotEmpty()) {
                 for (block in row.blocks) {
@@ -58,19 +58,30 @@ class ExportService @Inject constructor(
                     val blockStartStr = block.startTime.format(timeFormatter)
                     val blockEndStr = block.endTime?.format(timeFormatter) ?: "-"
                     val durStr = formatDuration(block.durationMinutes)
-                    sb.append("${row.date.format(dateFormatter)};$dayName;$typeLabel;$locLabel;$blockStartStr;$blockEndStr;$durStr;-;$durStr;-;-;\n")
+                    CsvCellFormatter.appendRow(
+                        sb, dateStr, dayName, typeLabel, locLabel, blockStartStr, blockEndStr,
+                        durStr, "-", durStr, "-", "-", ""
+                    )
                 }
-                sb.append("${row.date.format(dateFormatter)};$dayName;Gesamt;-;$startStr;$endStr;$grossStr;$breakStr;$netStr;$targetStr;$diffStr;$noteStr\n")
+                CsvCellFormatter.appendRow(
+                    sb, dateStr, dayName, "Gesamt", "-", startStr, endStr,
+                    grossStr, breakStr, netStr, targetStr, diffStr, noteStr
+                )
             } else {
-                val locationLabel = row.location?.let { locationLabel(it) } ?: "-"
-                sb.append("${row.date.format(dateFormatter)};$dayName;$typeLabel;$locationLabel;$startStr;$endStr;$grossStr;$breakStr;$netStr;$targetStr;$diffStr;$noteStr\n")
+                val locLabel = row.location?.let { locationLabel(it) } ?: "-"
+                CsvCellFormatter.appendRow(
+                    sb, dateStr, dayName, typeLabel, locLabel, startStr, endStr,
+                    grossStr, breakStr, netStr, targetStr, diffStr, noteStr
+                )
             }
         }
 
         // Summary row
-        val totalDiff = data.totalNetMinutes - data.totalTargetMinutes
-        val totalDiffStr = formatSignedDuration(totalDiff)
-        sb.append(";;;;;;;Gesamt;;${formatDuration(data.totalNetMinutes)};${formatDuration(data.totalTargetMinutes)};$totalDiffStr;\n")
+        val totalDiffStr = formatSignedDuration(data.totalNetMinutes - data.totalTargetMinutes)
+        CsvCellFormatter.appendRow(
+            sb, "", "", "", "", "", "", "", "Gesamt",
+            formatDuration(data.totalNetMinutes), formatDuration(data.totalTargetMinutes), totalDiffStr, ""
+        )
 
         val outputStream = contentResolver.openOutputStream(uri)
             ?: throw java.io.IOException("Could not open output stream for $uri")

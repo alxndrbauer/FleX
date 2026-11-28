@@ -151,7 +151,7 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
         }
 
         val prepareExportData = PrepareExportDataUseCase(workDayRepo, settingsRepo, calculateDayWorkTime)
-        val exportService = ExportService()
+        val exportService = ExportService(fixedClock())
 
         When("die Exportdaten für September 2026 aufbereitet werden") {
             val exportData = prepareExportData(testMonth)
@@ -568,6 +568,7 @@ class WorkTimeRuleIntegrationBehaviorSpec : BehaviorSpec({
             checkBreakViolation = checkBreakViolation,
             buildPrognosisDays = buildPrognosisDays,
             checkTimeBlockOverlap = CheckTimeBlockOverlapUseCase(),
+            ioDispatcher = testDispatcher,
             clock = fixedClock()
         )
 

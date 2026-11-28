@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flex.ui.dashboard.components.AbsenceOverviewCard
 import com.flex.ui.dashboard.components.AnnualVacationCard
 import com.flex.ui.dashboard.components.CurrentWeekCard
@@ -26,11 +26,10 @@ import com.flex.ui.dashboard.components.SpecialVacationRevertDialog
 import com.flex.ui.dashboard.components.SpecialVacationStatusCard
 import com.flex.ui.dashboard.components.UpcomingEventsCard
 import com.flex.ui.dashboard.components.WorkHabitsCard
-import java.time.LocalDate
 
 @Composable
 fun DashboardScreen(viewModel: DashboardViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPayoutConfirmationDialog by remember { mutableStateOf(false) }
     var showRevertConfirmationDialog by remember { mutableStateOf(false) }
     val today = state.today
@@ -119,6 +118,7 @@ fun DashboardScreen(viewModel: DashboardViewModel = hiltViewModel()) {
     if (showPayoutConfirmationDialog) {
         SpecialVacationPayoutDialog(
             selectedYear = state.selectedYear,
+            specialDays = state.vacationInfo.specialDays,
             plannedSpecialDays = state.vacationInfo.plannedSpecialDays,
             onDismiss = { showPayoutConfirmationDialog = false },
             onConfirm = {
@@ -131,6 +131,7 @@ fun DashboardScreen(viewModel: DashboardViewModel = hiltViewModel()) {
     if (showRevertConfirmationDialog) {
         SpecialVacationRevertDialog(
             selectedYear = state.selectedYear,
+            specialDays = state.vacationInfo.specialDays,
             onDismiss = { showRevertConfirmationDialog = false },
             onConfirm = {
                 showRevertConfirmationDialog = false

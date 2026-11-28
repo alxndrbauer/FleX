@@ -23,7 +23,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,12 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.flex.domain.model.TimeRange
+import com.flex.ui.format.TimeFormatters
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,15 +47,7 @@ fun TimeRangeSelector(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.of(2026, 1, 1)
 ) {
-    var selectedTab by remember {
-        mutableIntStateOf(
-            when (selectedRange) {
-                is TimeRange.Month -> 0
-                is TimeRange.Year -> 1
-                is TimeRange.Custom -> 2
-            }
-        )
-    }
+    val selectedTab = selectedTabForRange(selectedRange)
     var showDateRangePicker by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
@@ -69,7 +59,6 @@ fun TimeRangeSelector(
             Tab(
                 selected = selectedTab == 0,
                 onClick = {
-                    selectedTab = 0
                     if (selectedRange !is TimeRange.Month) {
                         onRangeChanged(TimeRange.Month(YearMonth.from(today)))
                     }
@@ -79,7 +68,6 @@ fun TimeRangeSelector(
             Tab(
                 selected = selectedTab == 1,
                 onClick = {
-                    selectedTab = 1
                     if (selectedRange !is TimeRange.Year) {
                         onRangeChanged(TimeRange.Year(today.year))
                     }
@@ -89,7 +77,6 @@ fun TimeRangeSelector(
             Tab(
                 selected = selectedTab == 2,
                 onClick = {
-                    selectedTab = 2
                     if (selectedRange !is TimeRange.Custom) {
                         onRangeChanged(TimeRange.Custom(today.minusMonths(1), today))
                     }
@@ -118,6 +105,7 @@ fun TimeRangeSelector(
 
     if (showDateRangePicker) {
         DateRangePickerDialog(
+            initialRange = selectedRange as? TimeRange.Custom,
             onDismiss = { showDateRangePicker = false },
             onConfirm = { start, end ->
                 if (start != null && end != null) {
@@ -143,9 +131,7 @@ private fun MonthSelector(
             Icon(Icons.Default.ChevronLeft, contentDescription = "Vorheriger Monat")
         }
         Text(
-            text = yearMonth.format(
-                DateTimeFormatter.ofPattern("MMM yyyy", Locale.GERMAN)
-            ),
+            text = yearMonth.format(TimeFormatters.MONTH_SHORT_YEAR_DE),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -194,7 +180,7 @@ private fun CustomSelector(
         }
 
         if (customRange != null) {
-            val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+            val formatter = TimeFormatters.DATE_DD_MM_YYYY
             Text(
                 text = "${customRange.start.format(formatter)} - ${customRange.end.format(formatter)}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -207,10 +193,14 @@ private fun CustomSelector(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DateRangePickerDialog(
+    initialRange: TimeRange.Custom?,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate?, LocalDate?) -> Unit
 ) {
-    val dateRangePickerState = rememberDateRangePickerState()
+    val dateRangePickerState = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = initialRange?.start?.let(::localDateToPickerUtcMillis),
+        initialSelectedEndDateMillis = initialRange?.end?.let(::localDateToPickerUtcMillis)
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -236,18 +226,8 @@ private fun DateRangePickerDialog(
                 }
                 TextButton(
                     onClick = {
-                        val startMillis = dateRangePickerState.selectedStartDateMillis
-                        val endMillis = dateRangePickerState.selectedEndDateMillis
-                        val start = startMillis?.let {
-                            Instant.ofEpochMilli(it)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                        }
-                        val end = endMillis?.let {
-                            Instant.ofEpochMilli(it)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                        }
+                        val start = dateRangePickerState.selectedStartDateMillis?.let(::pickerUtcMillisToLocalDate)
+                        val end = dateRangePickerState.selectedEndDateMillis?.let(::pickerUtcMillisToLocalDate)
                         onConfirm(start, end)
                     }
                 ) {
@@ -257,3 +237,15 @@ private fun DateRangePickerDialog(
         }
     }
 }
+
+internal fun selectedTabForRange(selectedRange: TimeRange): Int = when (selectedRange) {
+    is TimeRange.Month -> 0
+    is TimeRange.Year -> 1
+    is TimeRange.Custom -> 2
+}
+
+internal fun localDateToPickerUtcMillis(date: LocalDate): Long =
+    date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+internal fun pickerUtcMillisToLocalDate(millis: Long): LocalDate =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()

@@ -51,9 +51,9 @@ fun BalanceDialog(
     onSave: (String, Int, Int) -> Unit,
     icon: ImageVector = Icons.Default.SwapHoriz
 ) {
-    var sign by remember { mutableStateOf(initialSign) }
-    var hours by remember { mutableStateOf(initialHours.toString()) }
-    var minutes by remember { mutableStateOf(initialMinutes.toString()) }
+    var sign by remember(initialSign) { mutableStateOf(initialSign) }
+    var hours by remember(initialHours) { mutableStateOf(initialHours.toString()) }
+    var minutes by remember(initialMinutes) { mutableStateOf(initialMinutes.toString()) }
     val haptic = LocalHapticFeedback.current
 
     val parsedHours = hours.toIntOrNull() ?: 0

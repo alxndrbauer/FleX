@@ -157,7 +157,7 @@ internal fun DashboardQuotaCard(
             Spacer(modifier = Modifier.height(4.dp))
             LinearProgressIndicator(
                 progress = {
-                    (quota.officePercent / state.effectiveQuotaPercent.toDouble()).toFloat().coerceIn(0f, 1f)
+                    calculateOfficePercentProgress(quota.officePercent, state.effectiveQuotaPercent)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,9 +178,7 @@ internal fun DashboardQuotaCard(
             Spacer(modifier = Modifier.height(4.dp))
             LinearProgressIndicator(
                 progress = {
-                    if (state.effectiveQuotaMinDays > 0)
-                        (quota.officeDays.toFloat() / state.effectiveQuotaMinDays.toFloat()).coerceIn(0f, 1f)
-                    else 1f
+                    calculateOfficeDaysProgress(quota.officeDays, state.effectiveQuotaMinDays)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -278,4 +276,22 @@ internal fun DashboardQuotaCard(
             }
         }
     }
+}
+
+internal fun calculateOfficePercentProgress(
+    officePercent: Double,
+    effectiveQuotaPercent: Int
+): Float = when {
+    effectiveQuotaPercent <= 0 -> 1f
+    officePercent.isNaN() -> 0f
+    else -> (officePercent / effectiveQuotaPercent.toDouble()).toFloat().coerceIn(0f, 1f)
+}
+
+internal fun calculateOfficeDaysProgress(
+    officeDays: Int,
+    effectiveQuotaMinDays: Int
+): Float = if (effectiveQuotaMinDays > 0) {
+    (officeDays.toFloat() / effectiveQuotaMinDays.toFloat()).coerceIn(0f, 1f)
+} else {
+    1f
 }

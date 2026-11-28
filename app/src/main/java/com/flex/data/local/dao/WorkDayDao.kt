@@ -36,11 +36,14 @@ interface WorkDayDao {
     @Query("UPDATE work_days SET isPlanned = 0 WHERE date >= :startDate AND date <= :endDate AND isPlanned = 1")
     suspend fun confirmPlannedDays(startDate: String, endDate: String)
 
-    @Query("SELECT MIN(date) FROM work_days WHERE date <= :date AND isPlanned = 1")
-    suspend fun getEarliestPlannedDateUpTo(date: String): String?
-
     @Query("UPDATE work_days SET isPlanned = 0 WHERE date <= :date AND isPlanned = 1")
     suspend fun confirmPlannedDaysUpTo(date: String): Int
+
+    @Query("SELECT * FROM work_days WHERE date <= :date AND isPlanned = 1 ORDER BY date")
+    suspend fun getPlannedWorkDaysUpTo(date: String): List<WorkDayEntity>
+
+    @Query("UPDATE work_days SET isPlanned = 0 WHERE id IN (:ids) AND isPlanned = 1")
+    suspend fun confirmPlannedDaysByIds(ids: List<Long>): Int
 
     @Query("SELECT * FROM work_days WHERE dayType = :dayType ORDER BY date")
     suspend fun getWorkDaysByType(dayType: String): List<WorkDayEntity>

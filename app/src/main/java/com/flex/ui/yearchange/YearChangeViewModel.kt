@@ -1,16 +1,15 @@
 package com.flex.ui.yearchange
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.flex.domain.model.DayType
-import com.flex.domain.model.Settings
-import com.flex.domain.model.YearClosing
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
 import com.flex.domain.usecase.PrepareYearClosingUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +33,8 @@ data class YearChangeState(
     val currentAnnualVacationDays: Int = 30,
     val flextimeMinutes: Long = 0L,
     val overtimeMinutes: Long = 0L,
-    val showDialog: Boolean = false
+    val showDialog: Boolean = false,
+    val isApplying: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +44,7 @@ class YearChangeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val getSettings: GetSettingsUseCase,
     private val calculateFlextime: CalculateFlextimeUseCase,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val prepareYearClosing: PrepareYearClosingUseCase = PrepareYearClosingUseCase(calculateFlextime, clock)
 ) : ViewModel() {
 
@@ -59,6 +59,7 @@ class YearChangeViewModel @Inject constructor(
     private val _manuallyOpened = MutableStateFlow(false)
     private val _dismissed = MutableStateFlow(false)
     private val _dateCheckTrigger = MutableStateFlow(0)
+    private val _isApplying = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -87,7 +88,7 @@ class YearChangeViewModel @Inject constructor(
                         )
                     }
                 }
-                .collect { state -> _uiState.value = state }
+                .collect { state -> _uiState.update { state.copy(isApplying = _isApplying.value) } }
         }
     }
 
@@ -105,28 +106,41 @@ class YearChangeViewModel @Inject constructor(
         _manuallyOpened.value = false
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun applyYearChange(carryOverDays: Int, annualDays: Int) {
+        if (_isApplying.value) return
+        _isApplying.value = true
+        _uiState.update { it.copy(isApplying = true) }
         viewModelScope.launch {
-            val settings = getSettings().first()
-            val today = LocalDate.now(clock)
-            val yearEnd = LocalDate.of(settings.settingsYear, 12, 31)
-            val confirmUpTo = minOf(today, yearEnd)
-            if (!confirmUpTo.isBefore(LocalDate.of(settings.settingsYear, 1, 1))) {
-                workDayRepository.confirmPlannedDaysUpTo(confirmUpTo)
-            }
+            try {
+                val settings = getSettings().first()
+                val today = LocalDate.now(clock)
+                val yearEnd = LocalDate.of(settings.settingsYear, 12, 31)
+                val confirmUpTo = minOf(today, yearEnd)
+                if (!confirmUpTo.isBefore(LocalDate.of(settings.settingsYear, 1, 1))) {
+                    workDayRepository.confirmPlannedDaysUpTo(confirmUpTo)
+                }
 
-            val workDays = workDayRepository.getWorkDaysForYear(settings.settingsYear).first()
-            val workTimeRules = settingsRepository.getWorkTimeRules().firstOrNull() ?: emptyList()
-            val prepared = prepareYearClosing.prepare(
-                workDays = workDays,
-                settings = settings,
-                workTimeRules = workTimeRules,
-                carryOverDays = carryOverDays,
-                annualDays = annualDays
-            )
-            settingsRepository.applyYearClosing(prepared.closing, prepared.newSettings)
-            _manuallyOpened.value = false
-            _dismissed.value = false
+                val workDays = workDayRepository.getWorkDaysForYear(settings.settingsYear).first()
+                val workTimeRules = settingsRepository.getWorkTimeRules().firstOrNull() ?: emptyList()
+                val prepared = prepareYearClosing.prepare(
+                    workDays = workDays,
+                    settings = settings,
+                    workTimeRules = workTimeRules,
+                    carryOverDays = carryOverDays,
+                    annualDays = annualDays
+                )
+                settingsRepository.applyYearClosing(prepared.closing, prepared.newSettings)
+                _manuallyOpened.value = false
+                _dismissed.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("YearChangeViewModel", "Failed to apply year closing", e)
+            } finally {
+                _isApplying.value = false
+                _uiState.update { it.copy(isApplying = false) }
+            }
         }
     }
 }

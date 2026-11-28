@@ -2,9 +2,7 @@ package com.flex.ui.year
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.flex.domain.model.DEFAULT_WORK_DAYS
 import com.flex.domain.model.DayType
-import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
@@ -80,14 +78,21 @@ class YearOverviewViewModel @Inject constructor(
     private val getSettings: GetSettingsUseCase,
     private val calculateDayWorkTime: CalculateDayWorkTimeUseCase,
     private val settingsRepository: SettingsRepository? = null,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val buildYearOverview: BuildYearOverviewUseCase = BuildYearOverviewUseCase(calculateDayWorkTime)
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(YearOverviewUiState())
+    private val initialToday = LocalDate.now(clock)
+    private val _uiState = MutableStateFlow(
+        YearOverviewUiState(
+            year = initialToday.year,
+            today = initialToday,
+            summary = YearSummary(year = initialToday.year)
+        )
+    )
     val uiState: StateFlow<YearOverviewUiState> = _uiState.asStateFlow()
 
-    private val _year = MutableStateFlow(LocalDate.now(clock).year)
+    private val _year = MutableStateFlow(initialToday.year)
 
     init {
         loadData()

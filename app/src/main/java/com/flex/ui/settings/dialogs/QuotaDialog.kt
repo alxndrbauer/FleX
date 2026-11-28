@@ -45,8 +45,8 @@ fun QuotaDialog(
     onDismiss: () -> Unit,
     onSave: (Int, Int) -> Unit
 ) {
-    var percent by remember { mutableStateOf(initialPercent.toString()) }
-    var minDays by remember { mutableStateOf(initialMinDays.toString()) }
+    var percent by remember(initialPercent) { mutableStateOf(initialPercent.toString()) }
+    var minDays by remember(initialMinDays) { mutableStateOf(initialMinDays.toString()) }
     val haptic = LocalHapticFeedback.current
 
     val parsedPercent = percent.toIntOrNull()

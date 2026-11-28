@@ -42,8 +42,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
         val forecast = useCase.calculateForecast(
             quotaStatus = quotaStatus,
             effectiveQuotaMinDays = 8,
-            monthWorkDays = emptyList(),
-            targetMonthlyMinutes = 9600L
+            monthWorkDays = emptyList()
         )
 
         assertThat(forecast.isQuotaMet).isTrue()
@@ -88,9 +87,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
             actualQuota = actualQuota,
             projectedQuota = projectedQuota,
             effectiveQuotaMinDays = 5,
-            effectiveQuotaPercent = 40,
-            monthWorkDays = listOf(plannedDay1, plannedDay2, plannedDay3),
-            targetMonthlyMinutes = 9600L
+            monthWorkDays = listOf(plannedDay1, plannedDay2, plannedDay3)
         )
 
         assertThat(forecast.isQuotaMet).isFalse()
@@ -124,9 +121,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
             actualQuota = actualQuota,
             projectedQuota = projectedQuota,
             effectiveQuotaMinDays = 8,
-            effectiveQuotaPercent = 40,
-            monthWorkDays = listOf(plannedDay1),
-            targetMonthlyMinutes = 9600L
+            monthWorkDays = listOf(plannedDay1)
         )
 
         assertThat(forecast.isQuotaMet).isFalse()
@@ -148,8 +143,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
         val forecast = useCase.calculateForecast(
             quotaStatus = quotaStatus,
             effectiveQuotaMinDays = 8,
-            monthWorkDays = emptyList(),
-            targetMonthlyMinutes = 9600L
+            monthWorkDays = emptyList()
         )
 
         assertThat(forecast.isQuotaMet).isFalse()
@@ -170,8 +164,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
         val forecast = useCase.calculateForecast(
             quotaStatus = quotaStatus,
             effectiveQuotaMinDays = 8,
-            monthWorkDays = emptyList(),
-            targetMonthlyMinutes = 9600L
+            monthWorkDays = emptyList()
         )
 
         assertThat(forecast.isQuotaMet).isFalse()
@@ -182,8 +175,7 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
 
     @Test
     fun `calculateForecast calculates projected flextime based on daily average`() {
-        val ym = YearMonth.of(2026, 10)
-        // 2 worked days with 9h gross, 8h 15m (495m) net each
+        // 2 worked days with 9h gross -> 30m break = 8h 30m (510m) net each, target 480m -> +30m/day
         val day1 = WorkDay(
             date = LocalDate.of(2026, 10, 1),
             dayType = DayType.WORK,
@@ -200,18 +192,205 @@ class CalculateDashboardMetricsUseCaseTest : BaseUnitTest() {
             daysQuotaMet = false
         )
 
-        // Target: 20 days * 8h = 160h (9600 min)
-        // 2 days worked with 495m = 990m. Remaining 18 days * 495m = 8910m. Total = 9900m.
-        // Delta = 9900 - 9600 = +300m (+5h)
+        // currentMonthFlexDelta = 2 * 30m = +60m, avgDailyDelta = +30m, remaining = 18 -> +60 + 540 = +600m (+10h 0min)
         val forecast = useCase.calculateForecast(
             quotaStatus = quotaStatus,
             effectiveQuotaMinDays = 8,
             monthWorkDays = listOf(day1, day2),
-            targetMonthlyMinutes = 9600L
+            settings = Settings(dailyWorkMinutes = 480)
         )
 
         assertThat(forecast.projectedFlextimeText).isNotNull()
         assertThat(forecast.projectedFlextimeText).contains("+10h 0min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText is unaffected by weekday public holiday`() {
+        // May 2026: 2026-05-01 is Tag der Arbeit (Friday); 20 remaining Mo-Fri workdays minus 2 worked = 18
+        val day1 = WorkDay(
+            date = LocalDate.of(2026, 5, 4),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0)))
+        )
+        val day2 = WorkDay(
+            date = LocalDate.of(2026, 5, 5),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0)))
+        )
+        val quotaStatus = QuotaStatus(officeDays = 2, remainingWorkDays = 18, daysQuotaMet = false)
+
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(day1, day2),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).contains("+10h 0min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText is zero when working exact target with holiday`() {
+        val day1 = WorkDay(
+            date = LocalDate.of(2026, 5, 4),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30)))
+        )
+        val day2 = WorkDay(
+            date = LocalDate.of(2026, 5, 5),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 30)))
+        )
+        val quotaStatus = QuotaStatus(officeDays = 2, remainingWorkDays = 18, daysQuotaMet = false)
+
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(day1, day2),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).contains("+0h 0min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText preserves currentMonthFlexDelta from FLEX_DAY and VACATION`() {
+        val work1 = WorkDay(
+            date = LocalDate.of(2026, 10, 1),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0)))
+        )
+        val work2 = WorkDay(
+            date = LocalDate.of(2026, 10, 2),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0)))
+        )
+        val vacation = WorkDay(date = LocalDate.of(2026, 10, 5), dayType = DayType.VACATION)
+        val flexDay = WorkDay(date = LocalDate.of(2026, 10, 6), dayType = DayType.FLEX_DAY)
+        val quotaStatus = QuotaStatus(officeDays = 2, remainingWorkDays = 15, daysQuotaMet = false)
+
+        // currentMonthFlexDelta = (30 + 30) - 480 = -420m; avgDailyDelta = +30m -> -420 + 15*30 = +30m
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(work1, work2, vacation, flexDay),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).contains("+0h 30min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText handles SATURDAY_BONUS, BUSINESS_TRIP and WorkTimeRule`() {
+        val rule = WorkTimeRule(
+            id = 1L,
+            validFrom = YearMonth.of(2026, 10),
+            dailyWorkMinutes = 360,
+            monthlyWorkMinutes = 7200,
+            workDays = setOf(
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY
+            )
+        )
+        // Thu BUSINESS_TRIP: 08:00-15:02 = 422m unrounded gross - 30m break = 392m net (392 - 360 = +32m)
+        val businessTrip = WorkDay(
+            date = LocalDate.of(2026, 10, 1),
+            dayType = DayType.BUSINESS_TRIP,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 2)))
+        )
+        // Sat SATURDAY_BONUS: 240m net -> +240m flex delta, excluded from scheduledWorkedDays
+        val saturdayBonus = WorkDay(
+            date = LocalDate.of(2026, 10, 10),
+            dayType = DayType.SATURDAY_BONUS,
+            timeBlocks = listOf(
+                TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(12, 0), isDuration = true)
+            )
+        )
+        val quotaStatus = QuotaStatus(officeDays = 1, remainingWorkDays = 10, daysQuotaMet = false)
+
+        // currentMonthFlexDelta = 32 + 240 = 272m; avgDailyDelta = 32m -> 272 + 10*32 = +592m (+9h 52min)
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(businessTrip, saturdayBonus),
+            settings = Settings(dailyWorkMinutes = 480),
+            workTimeRules = listOf(rule)
+        )
+
+        assertThat(forecast.projectedFlextimeText).contains("+9h 52min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText ignores isPlanned days and returns null when no actual work days`() {
+        val plannedWork = WorkDay(
+            date = LocalDate.of(2026, 10, 5),
+            dayType = DayType.WORK,
+            isPlanned = true,
+            timeBlocks = listOf(
+                TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(16, 0), isDuration = true)
+            )
+        )
+        val quotaStatus = QuotaStatus(officeDays = 0, remainingWorkDays = 10, daysQuotaMet = false)
+
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(plannedWork),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).isNull()
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText handles negative average delta`() {
+        // 08:00-15:30 = 450m gross -> 30m break = 420m net; target 480m -> -60m/day
+        val day1 = WorkDay(
+            date = LocalDate.of(2026, 10, 1),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 30)))
+        )
+        val day2 = WorkDay(
+            date = LocalDate.of(2026, 10, 2),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(15, 30)))
+        )
+        val quotaStatus = QuotaStatus(officeDays = 2, remainingWorkDays = 3, daysQuotaMet = false)
+
+        // -120 + 3 * (-60) = -300m (-5h 0min)
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(day1, day2),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).contains("-5h 0min")
+    }
+
+    @Test
+    fun `calculateForecast projectedFlextimeText returns null when remainingWorkDays is zero`() {
+        val day1 = WorkDay(
+            date = LocalDate.of(2026, 10, 1),
+            dayType = DayType.WORK,
+            timeBlocks = listOf(TimeBlock(startTime = LocalTime.of(8, 0), endTime = LocalTime.of(17, 0)))
+        )
+        val quotaStatus = QuotaStatus(
+            officeDays = 1,
+            remainingWorkDays = 0,
+            daysQuotaMet = false
+        )
+
+        val forecast = useCase.calculateForecast(
+            quotaStatus = quotaStatus,
+            effectiveQuotaMinDays = 8,
+            monthWorkDays = listOf(day1),
+            settings = Settings(dailyWorkMinutes = 480)
+        )
+
+        assertThat(forecast.projectedFlextimeText).isNull()
     }
 
     @Test

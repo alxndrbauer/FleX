@@ -15,6 +15,7 @@ import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
@@ -24,8 +25,10 @@ import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.model.BreakCheckResult
 import com.flex.domain.usecase.CheckBreakViolationUseCase
 import com.flex.data.export.ExportService
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -40,6 +43,7 @@ import com.flex.support.fixedClock
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
@@ -115,6 +119,8 @@ class MonthViewModelTest : BaseUnitTest() {
         whenever(workDayRepository.getWorkDaysForYear(any())).thenReturn(flowOf(emptyList()))
         whenever(calculateQuota(any(), any(), any(), any(), any(), any())).thenReturn(QuotaStatus())
         whenever(calculateFlextime(any(), any(), anyOrNull(), any())).thenReturn(FlextimeBalance())
+        whenever(calculateFlextime.calculateDayDelta(any(), any(), any(), any()))
+            .thenReturn(DayFlextimeDelta(0L, 0L))
         whenever(calculateDayWorkTime(any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(calculateDayWorkTime(any(), any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(checkBreakViolation(any(), any())).thenReturn(BreakCheckResult(emptyList(), skipped = false))
@@ -131,6 +137,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -149,6 +156,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -171,6 +179,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -189,6 +198,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -210,6 +220,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -231,6 +242,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -265,6 +277,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -289,6 +302,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -317,6 +331,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -345,6 +360,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -388,6 +404,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -424,6 +441,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -462,6 +480,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -487,6 +506,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -521,6 +541,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -546,6 +567,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -567,6 +589,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -601,6 +624,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -631,6 +655,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -656,6 +681,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -682,6 +708,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -701,6 +728,7 @@ class MonthViewModelTest : BaseUnitTest() {
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
             exportNotificationHelper = exportNotificationHelper,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -723,6 +751,7 @@ class MonthViewModelTest : BaseUnitTest() {
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
             exportNotificationHelper = exportNotificationHelper,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -746,6 +775,7 @@ class MonthViewModelTest : BaseUnitTest() {
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
             exportNotificationHelper = exportNotificationHelper,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -778,6 +808,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -804,11 +835,20 @@ class MonthViewModelTest : BaseUnitTest() {
                 FlextimeBalance(totalMinutes = 0L)
             }
         }
+        whenever(calculateFlextime.calculateDayDelta(any(), any(), any(), any())).thenAnswer { invocation ->
+            val day = invocation.getArgument<WorkDay>(0)
+            when (day.date) {
+                date1 -> DayFlextimeDelta(flextimeDeltaMinutes = 19L, overtimeDeltaMinutes = 0L)
+                date2 -> DayFlextimeDelta(flextimeDeltaMinutes = 99L, overtimeDeltaMinutes = 0L)
+                else -> DayFlextimeDelta(0L, 0L)
+            }
+        }
 
         viewModel = MonthViewModel(
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -838,6 +878,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         advanceUntilIdle()
@@ -856,6 +897,7 @@ class MonthViewModelTest : BaseUnitTest() {
             getMonthWorkDays, getSettings, workDayRepository,
             settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
             prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
             clock = fixedClock()
         )
         viewModel.selectMonth(pastMonth)
@@ -865,6 +907,135 @@ class MonthViewModelTest : BaseUnitTest() {
         assertThat(state.yearMonth).isEqualTo(pastMonth)
         assertThat(state.targetMinutesToDate).isEqualTo(state.targetMinutesMonth)
         assertThat(state.targetMinutesMonth).isGreaterThan(0L)
+    }
+
+    @Test
+    fun `exportToUri dispatches prepareExportData and exportService onto ioDispatcher`() = runTest {
+        var onIoDispatcher = false
+        var dispatchCount = 0
+        val recordingIoDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                dispatchCount++
+                onIoDispatcher = true
+                try {
+                    block.run()
+                } finally {
+                    onIoDispatcher = false
+                }
+            }
+        }
+
+        val exportData = ExportData(YearMonth.from(TestDates.FRIDAY), emptyList(), 0, 0, Settings())
+        var prepareOnIo = false
+        var exportOnIo = false
+        whenever(prepareExportData(any())).thenAnswer {
+            prepareOnIo = onIoDispatcher
+            exportData
+        }
+        whenever(exportService.exportToCsv(any(), any(), any())).thenAnswer {
+            exportOnIo = onIoDispatcher
+            Unit
+        }
+
+        viewModel = MonthViewModel(
+            getMonthWorkDays, getSettings, workDayRepository,
+            settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
+            prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            exportNotificationHelper = exportNotificationHelper,
+            ioDispatcher = recordingIoDispatcher,
+            clock = fixedClock()
+        )
+        advanceUntilIdle()
+
+        viewModel.exportToUri(uri, ExportFormat.CSV, contentResolver)
+        advanceUntilIdle()
+
+        assertThat(dispatchCount).isAtLeast(1)
+        assertThat(prepareOnIo).isTrue()
+        assertThat(exportOnIo).isTrue()
+        verify(exportNotificationHelper).showExportNotification(uri, ExportFormat.CSV)
+    }
+
+    @Test
+    fun `saveDay ignores public holiday`() = runTest {
+        val holiday = LocalDate.of(2026, 5, 1) // Tag der Arbeit
+        viewModel = MonthViewModel(
+            getMonthWorkDays, getSettings, workDayRepository,
+            settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
+            prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
+            clock = fixedClock()
+        )
+        advanceUntilIdle()
+
+        viewModel.saveDay(
+            date = holiday,
+            dayType = DayType.VACATION,
+            note = null,
+            timeBlocks = emptyList()
+        )
+        advanceUntilIdle()
+
+        verify(workDayRepository, never()).saveWorkDay(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+    }
+
+    @Test
+    fun `saveDay normalizes BUSINESS_TRIP location to WorkLocation OFFICE on WorkDay and TimeBlocks`() = runTest {
+        val date = LocalDate.of(2026, 4, 7)
+        val existingDay = WorkDay(
+            id = 5L,
+            date = date,
+            location = WorkLocation.HOME_OFFICE,
+            dayType = DayType.WORK
+        )
+        whenever(workDayRepository.getWorkDay(date)).thenReturn(flowOf(existingDay))
+        whenever(workDayRepository.saveWorkDay(any())).thenReturn(5L)
+
+        viewModel = MonthViewModel(
+            getMonthWorkDays, getSettings, workDayRepository,
+            settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
+            prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = UnconfinedTestDispatcher(),
+            clock = fixedClock()
+        )
+        advanceUntilIdle()
+
+        viewModel.selectDay(date)
+        advanceUntilIdle()
+
+        viewModel.saveDay(
+            date = date,
+            dayType = DayType.BUSINESS_TRIP,
+            note = "Kundentermin",
+            timeBlocks = listOf(
+                TimeBlockInput(LocalTime.of(8, 0), LocalTime.of(16, 0), WorkLocation.HOME_OFFICE, isDuration = false)
+            )
+        )
+        advanceUntilIdle()
+
+        val workDayCaptor = argumentCaptor<WorkDay>()
+        val blockCaptor = argumentCaptor<TimeBlock>()
+        verify(workDayRepository).saveWorkDay(workDayCaptor.capture())
+        verify(workDayRepository).saveTimeBlock(blockCaptor.capture())
+
+        assertThat(workDayCaptor.firstValue.location).isEqualTo(WorkLocation.OFFICE)
+        assertThat(blockCaptor.firstValue.location).isEqualTo(WorkLocation.OFFICE)
+
+        // Also when timeBlocks is empty and existingDay had HOME_OFFICE
+        viewModel.selectDay(date)
+        advanceUntilIdle()
+        viewModel.saveDay(
+            date = date,
+            dayType = DayType.BUSINESS_TRIP,
+            note = "Ohne Blöcke",
+            timeBlocks = emptyList()
+        )
+        advanceUntilIdle()
+
+        val secondWorkDayCaptor = argumentCaptor<WorkDay>()
+        verify(workDayRepository, org.mockito.kotlin.times(2)).saveWorkDay(secondWorkDayCaptor.capture())
+        assertThat(secondWorkDayCaptor.secondValue.location).isEqualTo(WorkLocation.OFFICE)
     }
 }
 

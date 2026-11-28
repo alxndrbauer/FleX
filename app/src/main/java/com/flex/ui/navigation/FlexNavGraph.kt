@@ -68,12 +68,14 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptions
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.navOptions
 import java.time.YearMonth
 import com.flex.ui.about.AboutScreen
 import com.flex.ui.analytics.AnalyticsScreen
@@ -156,6 +158,7 @@ fun FlexNavGraph(
     onOnboardingFinished: () -> Unit = {},
     onOnboardingReset: () -> Unit = {},
     initialRoute: String? = null,
+    onInitialRouteConsumed: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -284,6 +287,7 @@ fun FlexNavGraph(
                     navController = navController,
                     onboardingCompleted = onboardingCompleted,
                     initialRoute = initialRoute,
+                    onInitialRouteConsumed = onInitialRouteConsumed,
                     onOnboardingFinished = onOnboardingFinished,
                     onOnboardingReset = onOnboardingReset
                 )
@@ -323,13 +327,25 @@ private fun AppNavHost(
     navController: NavHostController,
     onboardingCompleted: Boolean,
     initialRoute: String?,
+    onInitialRouteConsumed: () -> Unit,
     onOnboardingFinished: () -> Unit,
     onOnboardingReset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val startDestination = remember { resolveStartDestination(onboardingCompleted) }
+
+    LaunchedEffect(initialRoute) {
+        if (initialRoute != null) {
+            if (shouldNavigateInitialRoute(initialRoute, startDestination)) {
+                navController.navigateTopLevel(initialRoute)
+            }
+            onInitialRouteConsumed()
+        }
+    }
+
     NavHost(
         navController = navController,
-        startDestination = if (onboardingCompleted) (initialRoute ?: Screen.Home.route) else Screen.Onboarding.route,
+        startDestination = startDestination,
         modifier = modifier,
         enterTransition = {
             fadeIn(tween(280, easing = FastOutSlowInEasing)) +
@@ -403,10 +419,10 @@ private fun AppNavHost(
         composable(Screen.Year.route) {
             YearOverviewScreen(
                 onNavigateToMonth = { ym ->
-                    navController.navigate(Screen.Month.createRoute(ym))
+                    navController.navigateTopLevel(Screen.Month.createRoute(ym), restoreSavedState = false)
                 },
                 onNavigateToPlanning = { ym ->
-                    navController.navigate(Screen.Planning.createRoute(ym))
+                    navController.navigateTopLevel(Screen.Planning.createRoute(ym), restoreSavedState = false)
                 }
             )
         }
@@ -449,14 +465,25 @@ private fun AppNavHost(
     }
 }
 
-private fun NavController.navigateTopLevel(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
-        }
-        launchSingleTop = true
-        restoreState = true
+internal fun resolveStartDestination(onboardingCompleted: Boolean): String =
+    if (onboardingCompleted) Screen.Home.route else Screen.Onboarding.route
+
+internal fun shouldNavigateInitialRoute(initialRoute: String?, startDestination: String): Boolean =
+    initialRoute != null && startDestination != Screen.Onboarding.route
+
+internal fun topLevelNavOptions(
+    startDestinationId: Int,
+    restoreSavedState: Boolean = true
+): NavOptions = navOptions {
+    popUpTo(startDestinationId) {
+        saveState = true
     }
+    launchSingleTop = true
+    restoreState = restoreSavedState
+}
+
+private fun NavController.navigateTopLevel(route: String, restoreSavedState: Boolean = true) {
+    navigate(route, topLevelNavOptions(graph.findStartDestination().id, restoreSavedState))
 }
 
 private fun NavGraphBuilder.subScreenComposable(

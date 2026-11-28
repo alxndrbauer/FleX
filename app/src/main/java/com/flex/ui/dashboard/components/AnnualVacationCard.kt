@@ -30,9 +30,6 @@ import com.flex.ui.theme.VacationColor
 
 @Composable
 internal fun AnnualVacationCard(vacationInfo: VacationInfo) {
-    val totalAvailable = vacationInfo.annualDays + vacationInfo.carryOverDays
-    val totalUsedAndPlanned = vacationInfo.usedVacationDays + vacationInfo.plannedVacationDays
-
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -100,10 +97,7 @@ internal fun AnnualVacationCard(vacationInfo: VacationInfo) {
 
             Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = {
-                    if (totalAvailable > 0) totalUsedAndPlanned.toFloat() / totalAvailable.toFloat()
-                    else 0f
-                },
+                progress = { calculateAnnualVacationProgress(vacationInfo) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
@@ -113,5 +107,15 @@ internal fun AnnualVacationCard(vacationInfo: VacationInfo) {
                 strokeCap = ProgressIndicatorDefaults.LinearStrokeCap
             )
         }
+    }
+}
+
+internal fun calculateAnnualVacationProgress(vacationInfo: VacationInfo): Float {
+    val totalAvailable = vacationInfo.annualDays + vacationInfo.carryOverDays
+    val totalUsedAndPlanned = vacationInfo.usedVacationDays + vacationInfo.plannedVacationDays
+    return if (totalAvailable > 0) {
+        (totalUsedAndPlanned.toFloat() / totalAvailable.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
     }
 }

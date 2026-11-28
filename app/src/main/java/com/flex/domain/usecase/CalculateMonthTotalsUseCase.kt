@@ -1,12 +1,12 @@
 package com.flex.domain.usecase
 
-import com.flex.domain.model.DEFAULT_WORK_DAYS
 import com.flex.domain.model.DayType
 import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkTimeRule
-import com.flex.domain.model.getRuleForDate
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -43,10 +43,10 @@ class CalculateMonthTotalsUseCase @Inject constructor(
         }
 
         val creditMinutes = creditDaysInMonth.sumOf { day ->
-            val rule = workTimeRules.getRuleForDate(day.date)
-            val isWorkDay = if (rule != null) day.date.dayOfWeek in rule.workDays else true
-            if (isWorkDay) {
-                (rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes).toLong()
+            if (day.date.dayOfWeek in workTimeRules.effectiveWorkDays(day.date) &&
+                !PublicHolidays.isHoliday(day.date)
+            ) {
+                workTimeRules.effectiveDailyTarget(day.date, settings).toLong()
             } else {
                 0L
             }
@@ -58,10 +58,8 @@ class CalculateMonthTotalsUseCase @Inject constructor(
 
         for (day in 1..month.lengthOfMonth()) {
             val date = month.atDay(day)
-            val ruleForDate = workTimeRules.getRuleForDate(date)
-            val activeWorkDays = ruleForDate?.workDays ?: DEFAULT_WORK_DAYS
-            if (date.dayOfWeek in activeWorkDays) {
-                val dailyTarget = (ruleForDate?.dailyWorkMinutes ?: settings.dailyWorkMinutes).toLong()
+            if (date.dayOfWeek in workTimeRules.effectiveWorkDays(date)) {
+                val dailyTarget = workTimeRules.effectiveDailyTarget(date, settings).toLong()
                 targetMinutes += dailyTarget
                 if (isCurrentOrPast && !date.isAfter(today)) {
                     targetMinutesToDate += dailyTarget

@@ -110,11 +110,19 @@ class DashboardViewModel @Inject constructor(
     private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver)
 ) : ViewModel() {
 
+    private val initialToday = LocalDate.now(clock)
+
     private val _dateSelection = MutableStateFlow(
-        DateSelection(year = LocalDate.now(clock).year, yearMonth = YearMonth.now(clock))
+        DateSelection(year = initialToday.year, yearMonth = YearMonth.from(initialToday))
     )
 
-    private val _uiState = MutableStateFlow(DashboardUiState())
+    private val _uiState = MutableStateFlow(
+        DashboardUiState(
+            selectedYear = initialToday.year,
+            selectedYearMonth = YearMonth.from(initialToday),
+            today = initialToday
+        )
+    )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     init {
@@ -220,9 +228,9 @@ class DashboardViewModel @Inject constructor(
                         actualQuota = actualQuota,
                         projectedQuota = projectedQuota,
                         effectiveQuotaMinDays = qDays,
-                        effectiveQuotaPercent = qPercent,
                         monthWorkDays = preparedMonthDays,
-                        targetMonthlyMinutes = totalMin
+                        settings = settings,
+                        workTimeRules = workTimeRules
                     )
                     val upcomingEvents = calculateDashboardMetrics.calculateUpcomingEvents(
                         today = today,

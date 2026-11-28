@@ -205,7 +205,7 @@ class PublicHolidayBehaviorSpec : BehaviorSpec({
             }
 
             Then("werden die Feiertage in Room persistiert") {
-                coVerify { mockHolidayCacheDao.insertAll(any()) }
+                coVerify { mockHolidayCacheDao.replaceForYearAndState(2026, "HH", any()) }
             }
         }
 

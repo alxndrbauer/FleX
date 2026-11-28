@@ -333,4 +333,26 @@ class EditDayDialogStateTest {
         assertThat(state.blocks[0].durationHours).isEqualTo("8")
         assertThat(state.blocks[0].durationMinutes).isEqualTo("0")
     }
+
+    @Test
+    fun invalidDefaultStartTime_fallsBackToMidnightEndTime() {
+        val workDay = WorkDay(
+            id = 14,
+            date = LocalDate.of(2026, 2, 16),
+            location = WorkLocation.OFFICE,
+            dayType = DayType.WORK,
+            isPlanned = false,
+            timeBlocks = emptyList()
+        )
+
+        val state = calculateEditDayDialogState(
+            workDay = workDay,
+            dailyWorkMinutes = 480,
+            defaultStartTime = "invalid"
+        )
+
+        assertThat(state.selectedTab).isEqualTo(0)
+        assertThat(state.blocks).hasSize(1)
+        assertThat(state.blocks[0].endText).isEqualTo("00:00")
+    }
 }

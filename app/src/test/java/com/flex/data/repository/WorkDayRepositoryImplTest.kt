@@ -8,6 +8,7 @@ import com.flex.data.local.dao.WorkDayDao
 import com.flex.data.local.entity.TimeBlockEntity
 import com.flex.data.local.entity.WorkDayEntity
 import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
@@ -15,7 +16,9 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -53,8 +56,16 @@ class WorkDayRepositoryImplTest : BaseUnitTest() {
     override fun setUp() {
         super.setUp()
         whenever(settingsRepository.getSettings()).thenReturn(flowOf(Settings()))
-        whenever(settingsRepository.getYearClosings()).thenReturn(flowOf(emptyList()))
+        runBlocking {
+            whenever(settingsRepository.getSettingsSync()).thenReturn(Settings())
+            whenever(settingsRepository.getYearClosingsSync()).thenReturn(emptyList())
+        }
         repository = WorkDayRepositoryImpl(workDayDao, timeBlockDao, calendarSyncService, settingsRepository)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        PublicHolidays.clearCache()
     }
 
     // ========== getWorkDay Tests ==========
@@ -535,28 +546,43 @@ class WorkDayRepositoryImplTest : BaseUnitTest() {
     // ========== confirmPlannedDays Tests ==========
 
     @Test
-    fun `confirmPlannedDays calls DAO with correct date range`() = runTest {
-        // Given: YearMonth to confirm
+    fun `confirmPlannedDays queries range and confirms non-holiday planned days`() = runTest {
+        // Given: YearMonth to confirm with planned and non-planned days
         val yearMonth = YearMonth.of(2025, 2)
+        whenever(workDayDao.getWorkDaysBetweenSync("2025-02-01", "2025-02-28")).thenReturn(
+            listOf(
+                WorkDayEntity(1L, "2025-02-10", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(2L, "2025-02-11", "OFFICE", "WORK", isPlanned = false)
+            )
+        )
+        whenever(workDayDao.confirmPlannedDaysByIds(listOf(1L))).thenReturn(1)
 
         // When: Confirming planned days
         repository.confirmPlannedDays(yearMonth)
 
-        // Then: DAO should be called with correct range
-        verify(workDayDao).confirmPlannedDays("2025-02-01", "2025-02-28")
+        // Then: DAO should query range and confirm only planned non-holiday IDs
+        verify(workDayDao).getWorkDaysBetweenSync("2025-02-01", "2025-02-28")
+        verify(workDayDao).confirmPlannedDaysByIds(listOf(1L))
     }
 
     @Test
-    fun `confirmPlannedDaysUpTo calls DAO with correct date and returns count`() = runTest {
+    fun `confirmPlannedDaysUpTo queries planned days up to date and returns confirmed count`() = runTest {
         // Given: Date to confirm up to
         val date = LocalDate.of(2025, 2, 15)
-        whenever(workDayDao.confirmPlannedDaysUpTo("2025-02-15")).thenReturn(3)
+        whenever(workDayDao.getPlannedWorkDaysUpTo("2025-02-15")).thenReturn(
+            listOf(
+                WorkDayEntity(1L, "2025-02-10", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(2L, "2025-02-12", "HOME_OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(3L, "2025-02-14", "OFFICE", "WORK", isPlanned = true)
+            )
+        )
+        whenever(workDayDao.confirmPlannedDaysByIds(listOf(1L, 2L, 3L))).thenReturn(3)
 
         // When: Confirming planned days up to date
         val result = repository.confirmPlannedDaysUpTo(date)
 
-        // Then: DAO should be called and count returned
-        verify(workDayDao).confirmPlannedDaysUpTo("2025-02-15")
+        // Then: DAO should be called with non-holiday IDs and count returned
+        verify(workDayDao).confirmPlannedDaysByIds(listOf(1L, 2L, 3L))
         assertThat(result).isEqualTo(3)
     }
 
@@ -813,9 +839,9 @@ class WorkDayRepositoryImplTest : BaseUnitTest() {
             usedVacationDays = 27,
             carryOverToNextYearManual = false
         )
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(settings2026))
-        whenever(settingsRepository.getYearClosings()).thenReturn(flowOf(listOf(closing2025)))
-        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(emptyList()))
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings2026)
+        whenever(settingsRepository.getYearClosingsSync()).thenReturn(listOf(closing2025))
+        whenever(settingsRepository.getWorkTimeRulesSync()).thenReturn(emptyList())
 
         val newVacation = WorkDay(
             id = 0L,
@@ -874,9 +900,9 @@ class WorkDayRepositoryImplTest : BaseUnitTest() {
             usedVacationDays = 27,
             carryOverToNextYearManual = true
         )
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(settings2026))
-        whenever(settingsRepository.getYearClosings()).thenReturn(flowOf(listOf(closing2025)))
-        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(emptyList()))
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings2026)
+        whenever(settingsRepository.getYearClosingsSync()).thenReturn(listOf(closing2025))
+        whenever(settingsRepository.getWorkTimeRulesSync()).thenReturn(emptyList())
         whenever(workDayDao.insert(any())).thenReturn(99L)
         whenever(workDayDao.getWorkDaysBetweenSync("2025-01-01", "2025-12-31")).thenReturn(
             listOf(WorkDayEntity(id = 50L, date = "2025-08-04", location = "OFFICE", dayType = "BUSINESS_TRIP", isPlanned = false))
@@ -896,25 +922,202 @@ class WorkDayRepositoryImplTest : BaseUnitTest() {
     @Test
     fun `saveWorkDay in current settingsYear does not trigger cascade`() = runTest {
         val settings2026 = Settings(settingsYear = 2026)
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(settings2026))
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings2026)
         whenever(workDayDao.insert(any())).thenReturn(1L)
 
         repository.saveWorkDay(WorkDay(date = LocalDate.of(2026, 3, 10), dayType = DayType.WORK))
 
-        verify(settingsRepository, never()).getYearClosings()
+        verify(settingsRepository, never()).getYearClosingsSync()
         verify(settingsRepository, never()).saveYearClosing(any())
     }
 
     @Test
     fun `confirmPlannedDaysUpTo only cascades when earliest planned day is before settingsYear`() = runTest {
         val settings2026 = Settings(settingsYear = 2026)
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(settings2026))
-        whenever(workDayDao.getEarliestPlannedDateUpTo("2026-02-15")).thenReturn("2026-02-10")
-        whenever(workDayDao.confirmPlannedDaysUpTo("2026-02-15")).thenReturn(2)
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings2026)
+        whenever(workDayDao.getPlannedWorkDaysUpTo("2026-02-15")).thenReturn(
+            listOf(
+                WorkDayEntity(1L, "2026-02-10", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(2L, "2026-02-11", "OFFICE", "WORK", isPlanned = true)
+            )
+        )
+        whenever(workDayDao.confirmPlannedDaysByIds(listOf(1L, 2L))).thenReturn(2)
 
         val count = repository.confirmPlannedDaysUpTo(LocalDate.of(2026, 2, 15))
 
         assertThat(count).isEqualTo(2)
-        verify(settingsRepository, never()).getYearClosings()
+        verify(settingsRepository, never()).getYearClosingsSync()
+    }
+
+    // ========== R1c Public Holiday Guard Tests ==========
+
+    @Test
+    fun `saveWorkDay returns -1 and does not persist when date is a public holiday`() = runTest {
+        val holidayWorkDay = WorkDay(
+            id = 0L,
+            date = LocalDate.of(2026, 5, 1),
+            location = WorkLocation.OFFICE,
+            dayType = DayType.WORK,
+            isPlanned = false
+        )
+
+        val result = repository.saveWorkDay(holidayWorkDay)
+
+        assertThat(result).isEqualTo(-1L)
+        verify(workDayDao, never()).insert(any())
+        verify(workDayDao, never()).update(any())
+        verify(calendarSyncService, never()).syncWorkDay(any(), any())
+    }
+
+    @Test
+    fun `saveWorkDay rejects neutral day on public holiday`() = runTest {
+        val holidayVacation = WorkDay(
+            id = 0L,
+            date = LocalDate.of(2026, 12, 25),
+            location = WorkLocation.OFFICE,
+            dayType = DayType.VACATION,
+            isPlanned = true
+        )
+
+        val result = repository.saveWorkDay(holidayVacation)
+
+        assertThat(result).isEqualTo(-1L)
+        verify(workDayDao, never()).insert(any())
+        verify(workDayDao, never()).update(any())
+        verify(calendarSyncService, never()).syncVacationGroup(any(), any())
+    }
+
+    @Test
+    fun `saveWorkDay rejects updating existing WorkDay on public holiday`() = runTest {
+        val existingHolidayDay = WorkDay(
+            id = 5L,
+            date = LocalDate.of(2026, 10, 3),
+            location = WorkLocation.HOME_OFFICE,
+            dayType = DayType.WORK
+        )
+
+        val result = repository.saveWorkDay(existingHolidayDay)
+
+        assertThat(result).isEqualTo(-1L)
+        verify(workDayDao, never()).insert(any())
+        verify(workDayDao, never()).update(any())
+    }
+
+    @Test
+    fun `saveTimeBlock returns -1 and does not persist when workDayId is non-positive`() = runTest {
+        val negativeParentBlock = TimeBlock(
+            id = 0L,
+            workDayId = -1L,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(16, 0),
+            isDuration = false
+        )
+        val zeroParentBlock = negativeParentBlock.copy(workDayId = 0L)
+
+        assertThat(repository.saveTimeBlock(negativeParentBlock)).isEqualTo(-1L)
+        assertThat(repository.saveTimeBlock(zeroParentBlock)).isEqualTo(-1L)
+        verify(timeBlockDao, never()).insert(any())
+    }
+
+    @Test
+    fun `saveTimeBlock returns -1 and does not persist when parent WorkDay is on a public holiday`() = runTest {
+        whenever(workDayDao.getWorkDayById(10L)).thenReturn(
+            WorkDayEntity(
+                id = 10L,
+                date = "2026-05-01",
+                location = "OFFICE",
+                dayType = "WORK"
+            )
+        )
+        val block = TimeBlock(
+            id = 0L,
+            workDayId = 10L,
+            startTime = LocalTime.of(9, 0),
+            endTime = LocalTime.of(12, 0),
+            isDuration = false
+        )
+
+        val result = repository.saveTimeBlock(block)
+
+        assertThat(result).isEqualTo(-1L)
+        verify(timeBlockDao, never()).insert(any())
+    }
+
+    @Test
+    fun `deleteWorkDay still deletes existing WorkDay on a public holiday`() = runTest {
+        val holidayDay = WorkDay(
+            id = 7L,
+            date = LocalDate.of(2026, 5, 1),
+            location = WorkLocation.OFFICE,
+            dayType = DayType.WORK
+        )
+
+        repository.deleteWorkDay(holidayDay)
+
+        verify(workDayDao).delete(any())
+    }
+
+    @Test
+    fun `confirmPlannedDays excludes public holidays from confirmation`() = runTest {
+        val may2026 = YearMonth.of(2026, 5)
+        whenever(workDayDao.getWorkDaysBetweenSync("2026-05-01", "2026-05-31")).thenReturn(
+            listOf(
+                WorkDayEntity(1L, "2026-05-01", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(2L, "2026-05-04", "OFFICE", "WORK", isPlanned = true)
+            )
+        )
+        whenever(workDayDao.confirmPlannedDaysByIds(listOf(2L))).thenReturn(1)
+
+        repository.confirmPlannedDays(may2026)
+
+        verify(workDayDao, never()).confirmPlannedDays(any(), any())
+        verify(workDayDao).confirmPlannedDaysByIds(listOf(2L))
+    }
+
+    @Test
+    fun `confirmPlannedDays skips confirmation when only public holidays are planned`() = runTest {
+        val may2026 = YearMonth.of(2026, 5)
+        whenever(workDayDao.getWorkDaysBetweenSync("2026-05-01", "2026-05-31")).thenReturn(
+            listOf(WorkDayEntity(1L, "2026-05-01", "OFFICE", "WORK", isPlanned = true))
+        )
+
+        repository.confirmPlannedDays(may2026)
+
+        verify(workDayDao, never()).confirmPlannedDaysByIds(any())
+    }
+
+    @Test
+    fun `confirmPlannedDaysUpTo excludes public holidays from confirmation and cascade year`() = runTest {
+        val settings2026 = Settings(settingsYear = 2026)
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings2026)
+        val cutoff = LocalDate.of(2026, 5, 5)
+        whenever(workDayDao.getPlannedWorkDaysUpTo("2026-05-05")).thenReturn(
+            listOf(
+                WorkDayEntity(1L, "2025-12-25", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(2L, "2026-05-01", "OFFICE", "WORK", isPlanned = true),
+                WorkDayEntity(3L, "2026-05-04", "OFFICE", "WORK", isPlanned = true)
+            )
+        )
+        whenever(workDayDao.confirmPlannedDaysByIds(listOf(3L))).thenReturn(1)
+
+        val count = repository.confirmPlannedDaysUpTo(cutoff)
+
+        assertThat(count).isEqualTo(1)
+        verify(workDayDao, never()).confirmPlannedDaysUpTo(any())
+        verify(workDayDao).confirmPlannedDaysByIds(listOf(3L))
+        // 2025-12-25 was excluded, so earliest confirmed year is 2026 (>= settingsYear) -> no 2025 cascade
+        verify(settingsRepository, never()).getYearClosingsSync()
+    }
+
+    @Test
+    fun `confirmPlannedDaysUpTo returns 0 when only public holidays are planned`() = runTest {
+        whenever(workDayDao.getPlannedWorkDaysUpTo("2026-05-05")).thenReturn(
+            listOf(WorkDayEntity(1L, "2026-05-01", "OFFICE", "WORK", isPlanned = true))
+        )
+
+        val count = repository.confirmPlannedDaysUpTo(LocalDate.of(2026, 5, 5))
+
+        assertThat(count).isEqualTo(0)
+        verify(workDayDao, never()).confirmPlannedDaysByIds(any())
     }
 }

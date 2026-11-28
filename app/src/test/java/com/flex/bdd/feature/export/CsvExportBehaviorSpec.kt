@@ -12,6 +12,7 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
+import com.flex.support.fixedClock
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -28,7 +29,7 @@ import java.time.YearMonth
 class CsvExportBehaviorSpec : BehaviorSpec({
 
     val calculateDayWorkTime = CalculateDayWorkTimeUseCase()
-    val exportService = ExportService()
+    val exportService = ExportService(fixedClock())
 
     val testMonth = YearMonth.of(2026, 9) // September 2026: 30 Tage
     val defaultSettings = Settings(
@@ -176,13 +177,13 @@ class CsvExportBehaviorSpec : BehaviorSpec({
 
             Then("bildet die letzte Zeile eine standardisierte Summenzeile / Monatszusammenfassung") {
                 val summaryLine = lines.last()
-                summaryLine.shouldStartWith(";;;;;;;Gesamt;;")
+                summaryLine.shouldStartWith(";;;;;;;Gesamt;")
 
                 // Netto insgesamt: 480 (Tag 14) + 450 (Tag 15) = 930 Min = 15h 30m
                 // Soll September 2026 (22 Werktage à 426 Min = 9372 Min = 156h 12m)
                 // Differenz: 930 - 9372 = -8442 Min -> -140h 42m
-                // Format nach ExportService: ;;;;;;;Gesamt;;15:30;156:12;-140:42;
-                summaryLine shouldBe ";;;;;;;Gesamt;;15:30;156:12;-140:42;"
+                // Format nach ExportService: ;;;;;;;Gesamt;15:30;156:12;-140:42;
+                summaryLine shouldBe ";;;;;;;Gesamt;15:30;156:12;-140:42;"
             }
         }
     }

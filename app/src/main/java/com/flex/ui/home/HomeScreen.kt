@@ -146,7 +146,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,6 +156,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 import androidx.compose.ui.Alignment
@@ -227,9 +227,10 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     yearChangeViewModel: YearChangeViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val remaining by viewModel.remainingMinutes.collectAsState()
-    val yearChangeState by yearChangeViewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val remaining by viewModel.remainingMinutes.collectAsStateWithLifecycle()
+    val yearChangeState by yearChangeViewModel.uiState.collectAsStateWithLifecycle()
+    val whatsNewVersion by viewModel.whatsNewEvent.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     var showManualEntry by remember { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf<TimeBlock?>(null) }
@@ -261,17 +262,15 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(viewModel) {
-        viewModel.whatsNewEvent.collect { versionName ->
-            scope.launch {
-                val result = snackbarHostState.showSnackbar(
-                    message = "Aktualisiert auf v$versionName",
-                    actionLabel = "Was ist neu?",
-                    duration = SnackbarDuration.Long
-                )
-                if (result == SnackbarResult.ActionPerformed) onNavigateToAbout()
-            }
-        }
+    LaunchedEffect(whatsNewVersion) {
+        val versionName = whatsNewVersion ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "Aktualisiert auf v$versionName",
+            actionLabel = "Was ist neu?",
+            duration = SnackbarDuration.Long
+        )
+        viewModel.markWhatsNewSeen()
+        if (result == SnackbarResult.ActionPerformed) onNavigateToAbout()
     }
 
     val isToday = state.selectedDate == state.today
@@ -280,7 +279,7 @@ fun HomeScreen(
 
     val listState = rememberLazyListState()
     val heroItemIndex = if (state.permissionIssues.isNotEmpty()) 1 else 0
-    val isHeroScrolledOutOfView by remember {
+    val isHeroScrolledOutOfView by remember(heroItemIndex) {
         derivedStateOf {
             listState.firstVisibleItemIndex > heroItemIndex ||
                 (listState.firstVisibleItemIndex == heroItemIndex && listState.firstVisibleItemScrollOffset > 240)
@@ -308,7 +307,7 @@ fun HomeScreen(
         snackbarHost = { FlexSnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = isToday && isHeroScrolledOutOfView,
+                visible = isToday && isHeroScrolledOutOfView && holidayName == null && isWorkDay,
                 enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
                 exit = scaleOut(tween(150)) + fadeOut()
             ) {
@@ -807,6 +806,7 @@ fun HomeScreen(
                                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                         viewModel.saveDayType(activeType)
                                     },
+                                    enabled = holidayName == null,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = typeColor,

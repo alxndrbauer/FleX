@@ -16,7 +16,7 @@ import javax.inject.Singleton
 @Singleton
 class PausePreferences @Inject constructor(
     @ApplicationContext context: Context,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : PauseStateRepository {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("pause_prefs", Context.MODE_PRIVATE)

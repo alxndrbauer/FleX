@@ -7,9 +7,12 @@ import androidx.work.Configuration
 import com.flex.automation.AutomationRestorer
 import com.flex.data.holidays.HolidaySyncService
 import com.flex.data.local.AppIconPreferences
+import com.flex.data.local.PausePreferences
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,10 +35,14 @@ class FlexApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var dataChangeEventBus: com.flex.domain.events.DataChangeEventBus
 
+    @Inject
+    lateinit var pausePreferences: PausePreferences
+
     override fun onCreate() {
         // Fix PackageManager alias state before Hilt init — prevents stuck launcher icon
         AppIconPreferences.fixOnStartup(this)
         super.onCreate()
+        clearStalePauseOnStartup()
         observeDataChanges()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -58,10 +65,25 @@ class FlexApplication : Application(), Configuration.Provider {
         }
     }
 
-    private fun observeDataChanges() {
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+    internal fun clearStalePauseOnStartup() {
+        pausePreferences.clearIfStale()
+    }
+
+    internal fun observeDataChanges(
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        onDataChange: suspend () -> Unit = {
+            com.flex.widget.FlexWidgetUpdater.updateAll(this@FlexApplication)
+        }
+    ): Job {
+        return scope.launch {
             dataChangeEventBus.events.collect {
-                com.flex.widget.FlexWidgetUpdater.updateAll(this@FlexApplication)
+                try {
+                    onDataChange()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("FlexApplication", "Failed to update widgets on data change", e)
+                }
             }
         }
     }

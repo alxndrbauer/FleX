@@ -40,6 +40,11 @@ import com.flex.ui.format.TimeFormatters
 import java.time.DayOfWeek
 import java.time.YearMonth
 
+private const val RULE_MINUTES_PER_HOUR = 60
+private const val RULE_MAX_DAILY_HOURS = 24
+private const val RULE_MAX_MONTHLY_HOURS = 744
+private const val RULE_MAX_MINUTE_FIELD = 59
+
 private val WEEKDAY_OPTIONS = listOf(
     DayOfWeek.MONDAY to "Montag",
     DayOfWeek.TUESDAY to "Dienstag",
@@ -57,20 +62,22 @@ fun WorkTimeRuleDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val initialYm = initialRule?.validFrom ?: currentYearMonth
-    var monthText by remember { mutableStateOf(initialYm.monthValue.toString()) }
-    var yearText by remember { mutableStateOf(initialYm.year.toString()) }
+    var monthText by remember(initialRule, currentYearMonth) { mutableStateOf(initialYm.monthValue.toString()) }
+    var yearText by remember(initialRule, currentYearMonth) { mutableStateOf(initialYm.year.toString()) }
 
-    val initDailyH = initialRule?.let { it.dailyWorkMinutes / 60 } ?: 7
-    val initDailyM = initialRule?.let { it.dailyWorkMinutes % 60 } ?: 48
-    var dailyHoursText by remember { mutableStateOf(initDailyH.toString()) }
-    var dailyMinutesText by remember { mutableStateOf(initDailyM.toString()) }
+    val initDailyH = initialRule?.let { it.dailyWorkMinutes / RULE_MINUTES_PER_HOUR } ?: 7
+    val initDailyM = initialRule?.let { it.dailyWorkMinutes % RULE_MINUTES_PER_HOUR } ?: 48
+    var dailyHoursText by remember(initialRule, currentYearMonth) { mutableStateOf(initDailyH.toString()) }
+    var dailyMinutesText by remember(initialRule, currentYearMonth) { mutableStateOf(initDailyM.toString()) }
 
-    val initMonthlyH = initialRule?.let { it.monthlyWorkMinutes / 60 } ?: 160
-    val initMonthlyM = initialRule?.let { it.monthlyWorkMinutes % 60 } ?: 0
-    var monthlyHoursText by remember { mutableStateOf(initMonthlyH.toString()) }
-    var monthlyMinutesText by remember { mutableStateOf(initMonthlyM.toString()) }
+    val initMonthlyH = initialRule?.let { it.monthlyWorkMinutes / RULE_MINUTES_PER_HOUR } ?: 160
+    val initMonthlyM = initialRule?.let { it.monthlyWorkMinutes % RULE_MINUTES_PER_HOUR } ?: 0
+    var monthlyHoursText by remember(initialRule, currentYearMonth) { mutableStateOf(initMonthlyH.toString()) }
+    var monthlyMinutesText by remember(initialRule, currentYearMonth) { mutableStateOf(initMonthlyM.toString()) }
 
-    var selectedDays by remember { mutableStateOf(initialRule?.workDays ?: DEFAULT_WORK_DAYS) }
+    var selectedDays by remember(initialRule, currentYearMonth) {
+        mutableStateOf(initialRule?.workDays ?: DEFAULT_WORK_DAYS)
+    }
 
     val parsedMonth = monthText.toIntOrNull()
     val parsedYear = yearText.toIntOrNull()
@@ -78,15 +85,11 @@ fun WorkTimeRuleDialog(
 
     val parsedDailyH = dailyHoursText.toIntOrNull()
     val parsedDailyM = dailyMinutesText.toIntOrNull()
-    val isDailyValid = parsedDailyH != null && parsedDailyH in 0..24 &&
-        parsedDailyM != null && parsedDailyM in 0..59 &&
-        (parsedDailyH * 60 + parsedDailyM) > 0
+    val isDailyValid = isValidWorkTimeRuleDaily(parsedDailyH, parsedDailyM)
 
     val parsedMonthlyH = monthlyHoursText.toIntOrNull()
     val parsedMonthlyM = monthlyMinutesText.toIntOrNull()
-    val isMonthlyValid = parsedMonthlyH != null && parsedMonthlyH in 0..744 &&
-        parsedMonthlyM != null && parsedMonthlyM in 0..59 &&
-        (parsedMonthlyH * 60 + parsedMonthlyM) > 0
+    val isMonthlyValid = isValidWorkTimeRuleMonthly(parsedMonthlyH, parsedMonthlyM)
 
     val isWorkDaysValid = selectedDays.isNotEmpty()
     val isFormValid = isDateValid && isDailyValid && isMonthlyValid && isWorkDaysValid
@@ -392,9 +395,9 @@ fun WorkTimeRuleDialog(
                     val mH = parsedMonthlyH ?: return@Button
                     val mM = parsedMonthlyM ?: return@Button
 
-                    val dailyTotal = dH * 60 + dM
-                    val monthlyTotal = mH * 60 + mM
-                    if (dailyTotal <= 0 || monthlyTotal <= 0) return@Button
+                    if (!isValidWorkTimeRuleDaily(dH, dM) || !isValidWorkTimeRuleMonthly(mH, mM)) return@Button
+                    val dailyTotal = dH * RULE_MINUTES_PER_HOUR + dM
+                    val monthlyTotal = mH * RULE_MINUTES_PER_HOUR + mM
 
                     val validYm = try {
                         YearMonth.of(y, m)
@@ -428,4 +431,18 @@ fun WorkTimeRuleDialog(
             }
         }
     )
+}
+
+internal fun isValidWorkTimeRuleDaily(hours: Int?, minutes: Int?): Boolean {
+    val h = hours?.takeIf { it in 0..RULE_MAX_DAILY_HOURS }
+    val m = minutes?.takeIf { it in 0..RULE_MAX_MINUTE_FIELD }
+    val total = if (h != null && m != null) h * RULE_MINUTES_PER_HOUR + m else 0
+    return total in 1..(RULE_MAX_DAILY_HOURS * RULE_MINUTES_PER_HOUR)
+}
+
+internal fun isValidWorkTimeRuleMonthly(hours: Int?, minutes: Int?): Boolean {
+    val h = hours?.takeIf { it in 0..RULE_MAX_MONTHLY_HOURS }
+    val m = minutes?.takeIf { it in 0..RULE_MAX_MINUTE_FIELD }
+    val total = if (h != null && m != null) h * RULE_MINUTES_PER_HOUR + m else 0
+    return total in 1..(RULE_MAX_MONTHLY_HOURS * RULE_MINUTES_PER_HOUR)
 }

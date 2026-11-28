@@ -260,7 +260,7 @@ Datum;Tag;Typ;Ort;Start;Ende;Brutto;Pause;Netto;Soll;Differenz;Notiz
 30.09.2026;Mittwoch;Arbeit;Büro;09:02;15:00;5:58;-;5:58;-;-;
 30.09.2026;Mittwoch;Arbeit;HO;15:51;16:31;0:40;-;0:40;-;-;
 30.09.2026;Mittwoch;Gesamt;-;09:02;16:31;6:44;0:51;6:44;7:06;-0:22;
-;;;;;;;Gesamt;;158:16;156:12;+2:04;
+;;;;;;;Gesamt;158:16;156:12;+2:04;
 """.trimIndent()
 
     private fun workDay(

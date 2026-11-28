@@ -215,4 +215,49 @@ class ClockInUseCaseTest {
         verify(workDayRepository).saveTimeBlock(timeBlockCaptor.capture())
         assertThat(timeBlockCaptor.firstValue.location).isEqualTo(WorkLocation.OFFICE)
     }
+
+    @Test
+    fun `returns false and skips repository and pause state on public holiday when no workDay exists`() = runTest {
+        val holiday = LocalDate.of(2026, 5, 1) // Tag der Arbeit (Friday)
+        val holidayUseCase = ClockInUseCase(
+            workDayRepository = workDayRepository,
+            pauseStateRepository = pausePreferences,
+            clock = fixedClock(date = holiday)
+        )
+
+        val result = holidayUseCase(WorkLocation.OFFICE)
+
+        assertThat(result).isFalse()
+        verify(workDayRepository, never()).getWorkDay(any())
+        verify(workDayRepository, never()).saveWorkDay(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+        verify(pausePreferences, never()).clearPause()
+    }
+
+    @Test
+    fun `returns false on public holiday even when planned workDay exists`() = runTest {
+        val holiday = LocalDate.of(2026, 5, 1) // Tag der Arbeit (Friday)
+        val plannedDay = WorkDay(
+            id = 12L,
+            date = holiday,
+            location = WorkLocation.OFFICE,
+            dayType = DayType.WORK,
+            isPlanned = true
+        )
+        whenever(workDayRepository.getWorkDay(holiday)).thenReturn(flowOf(plannedDay))
+        val holidayUseCase = ClockInUseCase(
+            workDayRepository = workDayRepository,
+            pauseStateRepository = pausePreferences,
+            clock = fixedClock(date = holiday)
+        )
+
+        val result = holidayUseCase(WorkLocation.OFFICE)
+
+        assertThat(result).isFalse()
+        verify(workDayRepository, never()).getWorkDay(any())
+        verify(workDayRepository, never()).deleteTimeBlock(any())
+        verify(workDayRepository, never()).saveWorkDay(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+        verify(pausePreferences, never()).clearPause()
+    }
 }

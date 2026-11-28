@@ -16,6 +16,7 @@ import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
@@ -91,6 +92,19 @@ class PlanningViewModelBehaviorSpec : BehaviorSpec({
         every { workDayRepository.getWorkDaysForYear(any()) } answers { flowOf(yearWorkDays[firstArg<Int>()] ?: emptyList()) }
         every { calculateFlextime(any(), any(), any(), any()) } answers {
             flextimeBalance?.invoke(firstArg()) ?: FlextimeBalance(totalMinutes = 120)
+        }
+        every { calculateFlextime.calculateDayDelta(any(), any(), any(), any()) } answers {
+            val day = firstArg<WorkDay>()
+            val availableBefore = thirdArg<Long>()
+            val bal = flextimeBalance?.invoke(listOf(day))
+            if (bal != null) {
+                DayFlextimeDelta(
+                    flextimeDeltaMinutes = bal.totalMinutes,
+                    overtimeDeltaMinutes = bal.overtimeMinutes - availableBefore
+                )
+            } else {
+                DayFlextimeDelta(0L, 0L)
+            }
         }
         every { calculateQuota(any(), any(), any(), any(), any(), any()) } returns QuotaStatus()
         every { buildPrognosisDays(any(), any(), any(), any()) } answers { secondArg() }

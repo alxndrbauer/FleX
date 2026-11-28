@@ -13,7 +13,7 @@ import javax.inject.Singleton
 class HolidaySyncService @Inject constructor(
     private val holidayRepository: HolidayRepository,
     private val settingsRepository: SettingsRepository,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) {
     suspend fun syncForCurrentAndNextYear() {
         val settings = settingsRepository.getSettings().first()

@@ -32,11 +32,19 @@ import com.flex.domain.usecase.AutoClockOutUseCase
 import com.flex.notification.BreakWarningScheduler
 import com.flex.widget.WidgetUpdater
 import android.content.Context
+import com.flex.BuildConfig
+import com.flex.domain.model.PublicHolidays
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -45,10 +53,14 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
+import java.time.ZoneId
 
 /**
  * Unit tests for HomeViewModel.
@@ -104,17 +116,29 @@ class HomeViewModelTest : BaseUnitTest() {
 
     private lateinit var viewModel: HomeViewModel
 
-    private fun createViewModel(): HomeViewModel {
+    private class MutableClock(
+        private var currentInstant: Instant,
+        private val zoneId: ZoneId = ZoneId.systemDefault()
+    ) : java.time.Clock() {
+        override fun getZone(): ZoneId = zoneId
+        override fun withZone(zone: ZoneId): java.time.Clock = MutableClock(currentInstant, zone)
+        override fun instant(): Instant = currentInstant
+        fun setDate(date: LocalDate, time: LocalTime = LocalTime.of(12, 0)) {
+            currentInstant = date.atTime(time).atZone(zoneId).toInstant()
+        }
+    }
+
+    private fun createViewModel(clock: java.time.Clock = fixedClock()): HomeViewModel {
         val pausePrefs = org.mockito.kotlin.mock<PausePreferences>()
         val coordinator = WorkSessionCoordinator(
             context = context,
-            clock = fixedClock(),
+            clock = clock,
             workDayRepository = workDayRepository,
             settingsRepository = settingsRepository,
             pausePreferences = pausePrefs,
             clockInUseCase = org.mockito.kotlin.mock(),
             autoClockInUseCase = org.mockito.kotlin.mock(),
-            autoClockOutUseCase = AutoClockOutUseCase(workDayRepository, pausePrefs, fixedClock()),
+            autoClockOutUseCase = AutoClockOutUseCase(workDayRepository, pausePrefs, clock),
             pauseWorkUseCase = org.mockito.kotlin.mock(),
             switchLocationUseCase = org.mockito.kotlin.mock(),
             undoAutoClockUseCase = org.mockito.kotlin.mock(),
@@ -127,7 +151,7 @@ class HomeViewModelTest : BaseUnitTest() {
             getSettings, calculateDayWorkTime, calculateFlextime, calculateQuota,
             dataChangeEventBus, checkBreakViolation, coordinator,
             whatsNewPreferences, PermissionStatusChecker(context, backupPreferences),
-            autoBookPlannedDays, checkTimeBlockOverlap, clock = fixedClock()
+            autoBookPlannedDays, checkTimeBlockOverlap, clock = clock
         )
     }
 
@@ -1782,6 +1806,213 @@ class HomeViewModelTest : BaseUnitTest() {
         advanceUntilIdle()
 
         assertThat(viewModel.uiState.value.flextimeBalance).isEqualTo(updatedBalance)
+    }
+
+    // ========== #15 Date-Guarded autoBookPlannedDays in onResume ==========
+
+    @Test
+    fun `onResume re-runs autoBookPlannedDays when date has changed since last run`() = runTest {
+        val mutableClock = MutableClock(fixedClock(date = TestDates.FRIDAY).instant())
+        viewModel = createViewModel(clock = mutableClock)
+        advanceUntilIdle()
+
+        verify(autoBookPlannedDays, times(1)).invoke(TestDates.FRIDAY)
+
+        // Same day resume does not re-run
+        viewModel.onResume()
+        advanceUntilIdle()
+        verify(autoBookPlannedDays, times(1)).invoke(any())
+
+        // Date rolls over to Saturday -> onResume re-runs autoBookPlannedDays and advances selectedDate
+        mutableClock.setDate(TestDates.SATURDAY)
+        viewModel.onResume()
+        advanceUntilIdle()
+
+        verify(autoBookPlannedDays, times(1)).invoke(TestDates.SATURDAY)
+        verify(autoBookPlannedDays, times(2)).invoke(any())
+        assertThat(viewModel.uiState.value.selectedDate).isEqualTo(TestDates.SATURDAY)
+
+        // Second resume on Saturday does not re-run
+        viewModel.onResume()
+        advanceUntilIdle()
+        verify(autoBookPlannedDays, times(2)).invoke(any())
+    }
+
+    // ========== #18 HomeViewModel Fixes ==========
+
+    @Test
+    fun `checkWhatsNew emits whatsNewEvent and only persists lastSeenVersionCode when markWhatsNewSeen is called`() = runTest {
+        whenever(whatsNewPreferences.getLastSeenVersionCode()).thenReturn(1)
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.whatsNewEvent.value).isEqualTo(BuildConfig.VERSION_NAME)
+        verify(whatsNewPreferences, never()).setLastSeenVersionCode(any())
+
+        viewModel.markWhatsNewSeen()
+        assertThat(viewModel.whatsNewEvent.value).isNull()
+        verify(whatsNewPreferences).setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+    }
+
+    @Test
+    fun `bookTimeBlock on BUSINESS_TRIP forces WorkLocation OFFICE and setLocation does not switch to HOME_OFFICE`() = runTest {
+        val today = TestDates.FRIDAY
+        val plannedBlock = TimeBlock(
+            id = 1L,
+            workDayId = 10L,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(16, 0),
+            location = WorkLocation.OFFICE,
+            isDuration = true
+        )
+        val businessTripDay = WorkDay(
+            id = 10L,
+            date = today,
+            location = WorkLocation.OFFICE,
+            dayType = DayType.BUSINESS_TRIP,
+            isPlanned = true,
+            timeBlocks = listOf(plannedBlock)
+        )
+        whenever(workDayRepository.getWorkDay(today)).thenReturn(flowOf(businessTripDay))
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.setLocation(WorkLocation.HOME_OFFICE)
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.selectedLocation).isEqualTo(WorkLocation.OFFICE)
+        verify(workDayRepository, never()).saveWorkDay(any())
+
+        viewModel.bookTimeBlock(plannedBlock, LocalTime.of(8, 30), LocalTime.of(17, 0), WorkLocation.HOME_OFFICE)
+        advanceUntilIdle()
+
+        verify(workDayRepository).saveWorkDay(businessTripDay.copy(isPlanned = false, location = WorkLocation.OFFICE))
+        verify(workDayRepository).saveTimeBlock(
+            plannedBlock.copy(
+                startTime = LocalTime.of(8, 30),
+                endTime = LocalTime.of(17, 0),
+                location = WorkLocation.OFFICE,
+                isDuration = true
+            )
+        )
+    }
+
+    @Test
+    fun `updateLiveWorkTime preserves non-today selectedDate and uses state settings fallback`() = runTest {
+        val today = TestDates.FRIDAY
+        val yesterday = today.minusDays(1)
+        val runningBlock = TimeBlock(id = 1L, workDayId = 1L, startTime = LocalTime.of(9, 0), endTime = null)
+        val todayWorkDay = WorkDay(id = 1L, date = today, timeBlocks = listOf(runningBlock))
+        val customSettings = Settings(dailyWorkMinutes = 400, initialOvertimeMinutes = 123)
+        whenever(getSettings()).thenReturn(flowOf(customSettings))
+        whenever(workDayRepository.getWorkDay(today)).thenReturn(flowOf(todayWorkDay))
+        whenever(workDayRepository.getWorkDay(yesterday)).thenReturn(flowOf(null))
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // Clear invocations to check what updateLiveWorkTime passes to calculateFlextime
+        org.mockito.kotlin.clearInvocations(calculateFlextime)
+        viewModel.updateLiveWorkTime()
+        advanceUntilIdle()
+
+        val settingsCaptor = org.mockito.kotlin.argumentCaptor<Settings>()
+        verify(calculateFlextime, atLeastOnce()).invoke(
+            any(),
+            settingsCaptor.capture(),
+            eq(YearMonth.from(today)),
+            any()
+        )
+        assertThat(settingsCaptor.firstValue.dailyWorkMinutes).isEqualTo(400)
+
+        // Navigate to yesterday while clock was running -> updateLiveWorkTime must not overwrite non-today state
+        viewModel.navigateToDate(yesterday)
+        advanceUntilIdle()
+        val yesterdaySnapshot = viewModel.uiState.value
+        assertThat(yesterdaySnapshot.selectedDate).isEqualTo(yesterday)
+        assertThat(yesterdaySnapshot.isClockRunning).isFalse()
+
+        viewModel.updateLiveWorkTime()
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.selectedDate).isEqualTo(yesterday)
+        assertThat(viewModel.uiState.value.dayWorkTime.netMinutes).isEqualTo(0L)
+    }
+
+    @Test
+    fun `live ticker activates only while uiState has active subscribers`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.isLiveTickerActive.value).isFalse()
+
+        val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.uiState.collect { }
+        }
+        withContext(Dispatchers.Default) {
+            withTimeout(2_000) {
+                viewModel.isLiveTickerActive.first { it }
+            }
+        }
+        assertThat(viewModel.isLiveTickerActive.value).isTrue()
+
+        collectorJob.cancel()
+        advanceUntilIdle()
+        withContext(Dispatchers.Default) {
+            withTimeout(2_000) {
+                viewModel.isLiveTickerActive.first { !it }
+            }
+        }
+        assertThat(viewModel.isLiveTickerActive.value).isFalse()
+    }
+
+    // ========== R1d Public Holiday Mutator Guards ==========
+
+    @Test
+    fun `all booking mutators are no-ops on a public holiday while delete remains allowed`() = runTest {
+        val holiday = LocalDate.of(2026, 12, 25)
+        assertThat(PublicHolidays.isHoliday(holiday)).isTrue()
+        val existingBlock = TimeBlock(
+            id = 99L,
+            workDayId = 88L,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(12, 0),
+            location = WorkLocation.OFFICE
+        )
+        val holidayWorkDay = WorkDay(
+            id = 88L,
+            date = holiday,
+            location = WorkLocation.OFFICE,
+            dayType = DayType.WORK,
+            timeBlocks = listOf(existingBlock)
+        )
+        whenever(workDayRepository.getWorkDay(holiday)).thenReturn(flowOf(holidayWorkDay))
+
+        viewModel = createViewModel(clock = fixedClock(date = holiday))
+        advanceUntilIdle()
+        org.mockito.kotlin.clearInvocations(workDayRepository)
+
+        viewModel.clockIn()
+        viewModel.setLocation(WorkLocation.HOME_OFFICE)
+        viewModel.setDayType(DayType.VACATION)
+        viewModel.saveManualEntry(LocalTime.of(9, 0), LocalTime.of(17, 0), WorkLocation.OFFICE)
+        viewModel.saveDurationEntry(480, WorkLocation.OFFICE)
+        viewModel.updateTimeBlock(existingBlock, LocalTime.of(9, 0), LocalTime.of(13, 0), WorkLocation.HOME_OFFICE)
+        viewModel.bookTimeBlock(existingBlock, LocalTime.of(9, 0), LocalTime.of(13, 0), WorkLocation.HOME_OFFICE)
+        viewModel.toggleTimeBlockLocation(existingBlock)
+        viewModel.saveDayType(DayType.VACATION)
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.selectedLocation).isEqualTo(WorkLocation.OFFICE)
+        assertThat(viewModel.uiState.value.selectedDayType).isEqualTo(DayType.WORK)
+        verify(workDayRepository, never()).saveWorkDay(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+
+        // Deletion of legacy entries on a holiday remains allowed
+        viewModel.deleteTimeBlock(existingBlock)
+        advanceUntilIdle()
+        verify(workDayRepository).deleteTimeBlock(existingBlock)
+        verify(workDayRepository).deleteWorkDay(holidayWorkDay)
     }
 }
 

@@ -14,6 +14,7 @@ import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
 import com.flex.specification.fixture.September2026ExportFixture
+import com.flex.support.fixedClock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -40,7 +41,7 @@ import java.time.YearMonth
 class ExportBehaviorSpecificationTest {
 
     private val calculateDayWorkTime = CalculateDayWorkTimeUseCase()
-    private val exportService = ExportService()
+    private val exportService = ExportService(fixedClock())
     private val defaultSettings = September2026ExportFixture.createDefaultSettings()
     private val testMonth = YearMonth.of(2026, 9)
 

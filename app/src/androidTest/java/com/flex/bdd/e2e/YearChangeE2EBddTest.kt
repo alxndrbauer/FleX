@@ -28,6 +28,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -46,7 +47,12 @@ class YearChangeE2EBddTest {
     fun setup() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, FlexDatabase::class.java).build()
-        settingsRepository = SettingsRepositoryImpl(database.settingsDao(), database.quotaRuleDao(), database.workTimeRuleDao())
+        settingsRepository = SettingsRepositoryImpl(
+            database.settingsDao(),
+            database.quotaRuleDao(),
+            database.workTimeRuleDao(),
+            clock = Clock.systemDefaultZone()
+        )
         val calendarSyncService = CalendarSyncService(context, database.calendarEventDao(), CalendarEventMapper())
         workDayRepository = WorkDayRepositoryImpl(database.workDayDao(), database.timeBlockDao(), calendarSyncService, settingsRepository)
 
@@ -109,7 +115,8 @@ class YearChangeE2EBddTest {
                     workDayRepository = workDayRepository,
                     settingsRepository = settingsRepository,
                     calculateFlextime = calculateFlextimeUseCase,
-                    getSettings = getSettingsUseCase
+                    getSettings = getSettingsUseCase,
+                    clock = Clock.systemDefaultZone()
                 ).also { viewModel = it }
 
                 // 30 Tage Anspruch + 2 Sonderurlaub - 22 genommene = 8 Resturlaubstage

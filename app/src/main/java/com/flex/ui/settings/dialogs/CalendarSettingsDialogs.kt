@@ -189,7 +189,7 @@ fun SyncRangeDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val ranges = remember(today) { buildCalendarRanges(today) }
-    var selectedRangeIndex by remember { mutableStateOf(1) }
+    var selectedRangeIndex by remember(today) { mutableStateOf(1) }
 
     AlertDialog(
         shape = RoundedCornerShape(24.dp),
@@ -246,12 +246,12 @@ fun IcsExportDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val ranges = remember(today) { buildCalendarRanges(today) }
-    var selectedRangeIndex by remember { mutableStateOf(1) }
+    var selectedRangeIndex by remember(today) { mutableStateOf(1) }
     var icsExportTypes by remember(initialTypes) {
-        mutableStateOf(initialTypes.split(",").map { it.trim() }.toSet())
+        mutableStateOf(parseCalendarSyncTypes(initialTypes))
     }
-    var icsExportOffice by remember { mutableStateOf(initialOffice) }
-    var icsExportHomeOffice by remember { mutableStateOf(initialHomeOffice) }
+    var icsExportOffice by remember(initialOffice) { mutableStateOf(initialOffice) }
+    var icsExportHomeOffice by remember(initialHomeOffice) { mutableStateOf(initialHomeOffice) }
 
     AlertDialog(
         shape = RoundedCornerShape(24.dp),
@@ -368,11 +368,11 @@ fun CalendarTypesDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val enabledTypes = remember(initialTypes) {
-        initialTypes.split(",").map { it.trim() }.toSet()
+        parseCalendarSyncTypes(initialTypes)
     }
-    var syncOffice by remember { mutableStateOf(initialOffice) }
-    var syncHomeOffice by remember { mutableStateOf(initialHomeOffice) }
-    var currentTypes by remember { mutableStateOf(enabledTypes) }
+    var syncOffice by remember(initialOffice) { mutableStateOf(initialOffice) }
+    var syncHomeOffice by remember(initialHomeOffice) { mutableStateOf(initialHomeOffice) }
+    var currentTypes by remember(initialTypes) { mutableStateOf(enabledTypes) }
 
     AlertDialog(
         shape = RoundedCornerShape(24.dp),
@@ -463,3 +463,6 @@ internal fun formatSyncTypesSummary(syncTypesString: String): String {
     val list = syncTypesString.split(",").mapNotNull { labels[it.trim()] }
     return if (list.isEmpty()) "Keine Typen ausgewählt" else list.joinToString(", ")
 }
+
+internal fun parseCalendarSyncTypes(raw: String): Set<String> =
+    raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()

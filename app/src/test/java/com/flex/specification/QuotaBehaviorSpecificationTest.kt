@@ -414,10 +414,10 @@ class QuotaBehaviorSpecificationTest {
             // Büro-Brutto (300m) >= HO-Brutto (180m) -> 1 Bürotag
             assertThat(result.officeDays).isEqualTo(1)
             assertThat(result.homeOfficeDays).isEqualTo(0)
-            // Büro-Netto: 300 * 450 / 480 = 281 min (5/8 von 450 min)
-            // HO-Netto:   180 * 450 / 480 = 168 min (3/8 von 450 min)
+            // Büro-Netto: 300 * 450 / 480 = 281.25 -> 281 min (5/8 von 450 min)
+            // HO-Netto:   450 - 281 = 169 min (168.75 gerundet, kein Rundungsverlust)
             assertThat(result.officeMinutes).isEqualTo(281L)
-            assertThat(result.homeOfficeMinutes).isEqualTo(168L)
+            assertThat(result.homeOfficeMinutes).isEqualTo(169L)
         }
     }
 

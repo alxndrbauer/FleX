@@ -10,6 +10,7 @@ import com.flex.domain.events.DataChangeEvent
 import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.model.DayType
 import com.flex.domain.model.Settings
+import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
@@ -25,6 +26,8 @@ import com.flex.tile.QuickSettingsTileService
 import com.flex.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -48,47 +51,46 @@ class WorkSessionCoordinator @Inject constructor(
     private val dataChangeEventBus: DataChangeEventBus,
     private val widgetUpdater: WidgetUpdater
 ) {
-    suspend fun clockIn(locationOverride: WorkLocation? = null): Boolean {
-        val clockedIn = clockInUseCase(locationOverride)
-        if (!clockedIn) return false
-        syncSystemState(isRunning = true, isPaused = false)
-        return true
+    private val actionMutex = Mutex()
+
+    suspend fun clockIn(locationOverride: WorkLocation? = null): Boolean = actionMutex.withLock {
+        clockInInternal(locationOverride)
     }
 
-    suspend fun autoClockIn(): Long? {
-        val blockId = autoClockInUseCase() ?: return null
-        syncSystemState(isRunning = true, isPaused = false)
-        return blockId
+    suspend fun autoClockIn(): Long? = actionMutex.withLock {
+        val blockId = autoClockInUseCase() ?: return@withLock null
+        syncSystemStateInternal(isRunning = true, isPaused = false)
+        blockId
     }
 
-    suspend fun clockOut(): Boolean {
+    suspend fun clockOut(): Boolean = actionMutex.withLock {
         val clockedOut = autoClockOutUseCase()
-        if (!clockedOut) return false
-        syncSystemState(isRunning = false, isPaused = false)
-        return true
+        if (!clockedOut) return@withLock false
+        syncSystemStateInternal(isRunning = false, isPaused = false)
+        true
     }
 
-    suspend fun pause(): Boolean {
+    suspend fun pause(): Boolean = actionMutex.withLock {
         val paused = pauseWorkUseCase()
-        if (!paused) return false
-        syncSystemState(isRunning = false, isPaused = true)
-        return true
+        if (!paused) return@withLock false
+        syncSystemStateInternal(isRunning = false, isPaused = true)
+        true
     }
 
-    suspend fun resume(locationOverride: WorkLocation? = null): Boolean {
-        return clockIn(locationOverride)
+    suspend fun resume(locationOverride: WorkLocation? = null): Boolean = actionMutex.withLock {
+        clockInInternal(locationOverride)
     }
 
-    suspend fun switchLocation(targetLocation: WorkLocation? = null): Boolean {
+    suspend fun switchLocation(targetLocation: WorkLocation? = null): Boolean = actionMutex.withLock {
         val switched = switchLocationUseCase(targetLocation)
-        if (!switched) return false
-        syncSystemState(isRunning = true, isPaused = false)
-        return true
+        if (!switched) return@withLock false
+        syncSystemStateInternal(isRunning = true, isPaused = false)
+        true
     }
 
-    suspend fun undoAutoClock() {
+    suspend fun undoAutoClock() = actionMutex.withLock {
         undoAutoClockUseCase()
-        syncSystemState()
+        syncSystemStateInternal()
     }
 
     fun startWorkTimerIfEnabled(settings: Settings) {
@@ -111,56 +113,111 @@ class WorkSessionCoordinator @Inject constructor(
         isBusinessTrip: Boolean? = null,
         settings: Settings? = null,
         emitDataChange: Boolean = true
+    ) = actionMutex.withLock {
+        syncSystemStateInternal(
+            isRunning = isRunning,
+            isPaused = isPaused,
+            runningBlockStartTime = runningBlockStartTime,
+            isBusinessTrip = isBusinessTrip,
+            settings = settings,
+            emitDataChange = emitDataChange
+        )
+    }
+
+    private suspend fun clockInInternal(locationOverride: WorkLocation? = null): Boolean {
+        val clockedIn = clockInUseCase(locationOverride)
+        if (!clockedIn) return false
+        syncSystemStateInternal(isRunning = true, isPaused = false)
+        return true
+    }
+
+    private suspend fun syncSystemStateInternal(
+        isRunning: Boolean? = null,
+        isPaused: Boolean? = null,
+        runningBlockStartTime: LocalTime? = null,
+        isBusinessTrip: Boolean? = null,
+        settings: Settings? = null,
+        emitDataChange: Boolean = true
     ) {
-        val needsWorkDay = isRunning == null ||
-            (isRunning && (runningBlockStartTime == null || isBusinessTrip == null))
-        val workDay = if (needsWorkDay) {
-            workDayRepository.getWorkDay(LocalDate.now(clock)).first()
-        } else {
-            null
-        }
+        val workDay = loadWorkDayIfNeeded(isRunning, runningBlockStartTime, isBusinessTrip)
         val runningBlock = workDay?.timeBlocks?.find { it.endTime == null }
         val effectiveRunning = isRunning ?: (runningBlock != null)
         val effectivePaused = isPaused ?: pausePreferences.isPaused
 
-        if (effectiveRunning) {
-            val effectiveSettings = settings ?: settingsRepository.getSettings().first()
-            val effectiveIsBusinessTrip = isBusinessTrip ?: (workDay?.dayType == DayType.BUSINESS_TRIP)
-            val effectiveStartTime = runningBlockStartTime
-                ?: runningBlock?.startTime
-                ?: LocalTime.now(clock).withSecond(0).withNano(0)
+        syncTimerAndBreakWarning(
+            isRunning = effectiveRunning,
+            isPaused = effectivePaused,
+            runningBlockStartTime = runningBlockStartTime ?: runningBlock?.startTime,
+            isBusinessTrip = isBusinessTrip ?: (workDay?.dayType == DayType.BUSINESS_TRIP),
+            settings = settings
+        )
+        requestTileUpdate()
 
-            if (effectiveSettings.breakWarningEnabled && !effectiveIsBusinessTrip) {
-                breakWarningScheduler.scheduleWarning(effectiveStartTime)
-            } else {
-                breakWarningScheduler.cancelWarning()
-            }
-            startWorkTimerIfEnabled(effectiveSettings)
-        } else if (effectivePaused) {
-            val effectiveSettings = settings ?: settingsRepository.getSettings().first()
-            breakWarningScheduler.cancelWarning()
-            startWorkTimerIfEnabled(effectiveSettings)
+        if (emitDataChange) {
+            dataChangeEventBus.emit(DataChangeEvent.WorkDayChanged)
         } else {
-            breakWarningScheduler.cancelWarning()
-            try {
-                context.stopService(Intent(context, WorkTimerService::class.java))
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to stop WorkTimerService", e)
+            runCatching { widgetUpdater.updateAll() }
+                .onFailure { Log.e(TAG, "Failed to update widgets", it) }
+        }
+    }
+
+    private suspend fun loadWorkDayIfNeeded(
+        isRunning: Boolean?,
+        runningBlockStartTime: LocalTime?,
+        isBusinessTrip: Boolean?
+    ): WorkDay? {
+        val needsWorkDay = isRunning == null ||
+            (isRunning && (runningBlockStartTime == null || isBusinessTrip == null))
+        return if (needsWorkDay) {
+            workDayRepository.getWorkDay(LocalDate.now(clock)).first()
+        } else {
+            null
+        }
+    }
+
+    private suspend fun syncTimerAndBreakWarning(
+        isRunning: Boolean,
+        isPaused: Boolean,
+        runningBlockStartTime: LocalTime?,
+        isBusinessTrip: Boolean,
+        settings: Settings?
+    ) {
+        when {
+            isRunning -> {
+                val effectiveSettings = settings ?: settingsRepository.getSettings().first()
+                val effectiveStartTime = runningBlockStartTime
+                    ?: LocalTime.now(clock).withSecond(0).withNano(0)
+                if (effectiveSettings.breakWarningEnabled && !isBusinessTrip) {
+                    breakWarningScheduler.scheduleWarning(effectiveStartTime)
+                } else {
+                    breakWarningScheduler.cancelWarning()
+                }
+                startWorkTimerIfEnabled(effectiveSettings)
+            }
+            isPaused -> {
+                val effectiveSettings = settings ?: settingsRepository.getSettings().first()
+                breakWarningScheduler.cancelWarning()
+                startWorkTimerIfEnabled(effectiveSettings)
+            }
+            else -> {
+                breakWarningScheduler.cancelWarning()
+                runCatching {
+                    context.stopService(Intent(context, WorkTimerService::class.java))
+                }.onFailure { e ->
+                    Log.e(TAG, "Failed to stop WorkTimerService", e)
+                }
             }
         }
+    }
 
-        try {
+    private fun requestTileUpdate() {
+        runCatching {
             TileService.requestListeningState(
                 context,
                 ComponentName(context, QuickSettingsTileService::class.java)
             )
-        } catch (_: Exception) {}
-
-        runCatching { widgetUpdater.updateAll() }
-            .onFailure { Log.e(TAG, "Failed to update widgets", it) }
-
-        if (emitDataChange) {
-            dataChangeEventBus.emit(DataChangeEvent.WorkDayChanged)
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to request tile listening state", e)
         }
     }
 

@@ -27,13 +27,17 @@ import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.model.WorkTimeRule
 import com.flex.domain.usecase.SyncPlannedDaysWithWorkTimeRuleUseCase
 import com.flex.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -725,5 +729,138 @@ class SettingsViewModelTest : BaseUnitTest() {
         viewModel.clearGeofenceEventHistory()
 
         verify(geofencePreferences).clearEventHistory()
+    }
+
+    @Test
+    fun `geocodeAddress dispatches onError callback on Main dispatcher`() {
+        val mainExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-main") }
+        val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-io") }
+        val mainDispatcher = mainExecutor.asCoroutineDispatcher()
+        val ioDispatcher = ioExecutor.asCoroutineDispatcher()
+        io.mockk.mockkConstructor(android.location.Geocoder::class)
+        try {
+            io.mockk.every {
+                anyConstructed<android.location.Geocoder>().getFromLocationName(any(), any(), any())
+            } throws RuntimeException("Geocoder unavailable")
+
+            Dispatchers.setMain(mainDispatcher)
+            val vm = SettingsViewModel(
+                context, getSettings, settingsRepository, themePreferences,
+                betaPreferences, appIconPreferences, geofencePreferences, geofenceManager,
+                wifiMonitor, wifiConnectionInfo, calendarSyncService, workDayRepository,
+                icsExportService, syncPlannedDaysWithWorkTimeRuleUseCase, widgetUpdater,
+                ioDispatcher = ioDispatcher
+            )
+
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var callbackThread = ""
+            vm.geocodeAddress(
+                address = "Berlin",
+                onResult = { _, _ -> latch.countDown() },
+                onError = {
+                    callbackThread = Thread.currentThread().name
+                    latch.countDown()
+                }
+            )
+
+            assertThat(latch.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            assertThat(callbackThread).startsWith("test-main")
+        } finally {
+            io.mockk.unmockkConstructor(android.location.Geocoder::class)
+            Dispatchers.setMain(UnconfinedTestDispatcher())
+            mainExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `geocodeAddress listener result and empty result callbacks run on Main dispatcher`() {
+        val mainExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-main") }
+        val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-io") }
+        val mainDispatcher = mainExecutor.asCoroutineDispatcher()
+        val ioDispatcher = ioExecutor.asCoroutineDispatcher()
+        io.mockk.mockkConstructor(android.location.Geocoder::class)
+        try {
+            io.mockk.every {
+                anyConstructed<android.location.Geocoder>().getFromLocationName(any(), any(), any())
+            } answers {
+                val listener = thirdArg<android.location.Geocoder.GeocodeListener>()
+                listener.onGeocode(emptyList())
+            }
+
+            Dispatchers.setMain(mainDispatcher)
+            val vm = SettingsViewModel(
+                context, getSettings, settingsRepository, themePreferences,
+                betaPreferences, appIconPreferences, geofencePreferences, geofenceManager,
+                wifiMonitor, wifiConnectionInfo, calendarSyncService, workDayRepository,
+                icsExportService, syncPlannedDaysWithWorkTimeRuleUseCase, widgetUpdater,
+                ioDispatcher = ioDispatcher
+            )
+
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var callbackThread = ""
+            vm.geocodeAddress(
+                address = "Berlin",
+                onResult = { _, _ -> latch.countDown() },
+                onError = {
+                    callbackThread = Thread.currentThread().name
+                    latch.countDown()
+                }
+            )
+
+            assertThat(latch.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            assertThat(callbackThread).startsWith("test-main")
+        } finally {
+            io.mockk.unmockkConstructor(android.location.Geocoder::class)
+            Dispatchers.setMain(UnconfinedTestDispatcher())
+            mainExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `exportToIcs runs work on ioDispatcher and delivers onResult on Main`() {
+        val mainExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-main") }
+        val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "test-io") }
+        val mainDispatcher = mainExecutor.asCoroutineDispatcher()
+        val ioDispatcher = ioExecutor.asCoroutineDispatcher()
+        try {
+            Dispatchers.setMain(mainDispatcher)
+            var repoThread = ""
+            whenever(workDayRepository.getWorkDaysInRange(any(), any())).thenAnswer {
+                repoThread = Thread.currentThread().name
+                flowOf(emptyList<com.flex.domain.model.WorkDay>())
+            }
+            whenever(icsExportService.exportToIcs(any(), any())).thenReturn("BEGIN:VCALENDAR" to 1)
+
+            val vm = SettingsViewModel(
+                context, getSettings, settingsRepository, themePreferences,
+                betaPreferences, appIconPreferences, geofencePreferences, geofenceManager,
+                wifiMonitor, wifiConnectionInfo, calendarSyncService, workDayRepository,
+                icsExportService, syncPlannedDaysWithWorkTimeRuleUseCase, widgetUpdater,
+                ioDispatcher = ioDispatcher
+            )
+
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var resultThread = ""
+            vm.exportToIcs(
+                start = java.time.LocalDate.of(2026, 10, 1),
+                end = java.time.LocalDate.of(2026, 10, 31),
+                syncTypes = "WORK",
+                syncOffice = true,
+                syncHomeOffice = true
+            ) { _, _ ->
+                resultThread = Thread.currentThread().name
+                latch.countDown()
+            }
+
+            assertThat(latch.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            assertThat(repoThread).startsWith("test-io")
+            assertThat(resultThread).startsWith("test-main")
+        } finally {
+            Dispatchers.setMain(UnconfinedTestDispatcher())
+            mainExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
+        }
     }
 }

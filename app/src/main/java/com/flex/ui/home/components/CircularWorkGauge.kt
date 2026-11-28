@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,8 +65,6 @@ fun CircularWorkGauge(
     progress: Float,
     isClockRunning: Boolean,
     dailyGoalReached: Boolean,
-    statusLabel: String?,
-    statusColor: Color,
     modifier: Modifier = Modifier,
     projectedEndTime: String? = null,
     overtimeMinutes: Int = 0,
@@ -129,14 +126,14 @@ fun CircularWorkGauge(
         Canvas(modifier = Modifier.size(sizeDp.dp)) {
             val strokeWidth = CircularWorkGaugeGeometry.STROKE_DP.dp.toPx()
             // Ring fills the layout box, so its outer edge touches the box edges
-            val diameter = size.minDimension - strokeWidth
+            val diameter = (size.minDimension - strokeWidth).coerceAtLeast(0f)
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
             val arcSize = Size(diameter, diameter)
 
             // Inner circle: dark green centre
             drawCircle(
                 color = centerColor,
-                radius = (diameter - strokeWidth) / 2f - 1.dp.toPx(),
+                radius = ((diameter - strokeWidth) / 2f - 1.dp.toPx()).coerceAtLeast(0f),
                 center = center
             )
 

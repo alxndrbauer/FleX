@@ -39,8 +39,12 @@ import com.flex.domain.usecase.PrepareExportDataUseCase
 import com.flex.domain.usecase.YearContext
 import com.flex.domain.usecase.YearContextResolver
 import com.flex.domain.model.YearClosing
+import com.flex.di.IoDispatcher
 import com.flex.notification.ExportNotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -126,7 +130,8 @@ class MonthViewModel @Inject constructor(
     private val buildPrognosisDays: BuildPrognosisDaysUseCase,
     private val checkTimeBlockOverlap: CheckTimeBlockOverlapUseCase = CheckTimeBlockOverlapUseCase(),
     private val exportNotificationHelper: ExportNotificationHelper? = null,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val clock: Clock,
     private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
     private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver),
     private val calculateDailyOvertimeTimeline: CalculateDailyOvertimeTimelineUseCase = CalculateDailyOvertimeTimelineUseCase(calculateFlextime),
@@ -360,13 +365,18 @@ private data class MonthConfig(
     fun exportToUri(uri: Uri, format: ExportFormat, contentResolver: ContentResolver) {
         viewModelScope.launch {
             try {
-                val exportData = prepareExportData(_uiState.value.yearMonth)
-                when (format) {
-                    ExportFormat.CSV -> exportService.exportToCsv(exportData, uri, contentResolver)
-                    ExportFormat.PDF -> exportService.exportToPdf(exportData, uri, contentResolver)
+                val yearMonth = _uiState.value.yearMonth
+                withContext(ioDispatcher) {
+                    val exportData = prepareExportData(yearMonth)
+                    when (format) {
+                        ExportFormat.CSV -> exportService.exportToCsv(exportData, uri, contentResolver)
+                        ExportFormat.PDF -> exportService.exportToPdf(exportData, uri, contentResolver)
+                    }
                 }
                 exportNotificationHelper?.showExportNotification(uri, format)
                 _uiState.update { it.copy(exportMessage = "Export erfolgreich gespeichert") }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(exportMessage = "Export fehlgeschlagen: ${e.message}") }
             }
@@ -377,33 +387,40 @@ private data class MonthConfig(
         _uiState.update { it.copy(exportMessage = null) }
     }
 
+    private fun canSaveDay(
+        date: LocalDate,
+        dayType: DayType,
+        existingDay: WorkDay?,
+        state: MonthUiState
+    ): Boolean {
+        if (dayType == DayType.SPECIAL_VACATION &&
+            checkSpecialVacationEligibility.isBlocked(date, state.isSpecialVacationPaidOut)
+        ) {
+            return false
+        }
+        val isNewOvertimeDay = dayType == DayType.OVERTIME_DAY && existingDay?.dayType != DayType.OVERTIME_DAY
+        return !isNewOvertimeDay || (state.overtimeMinutesBefore(date) > 0 && state.hasDailyTarget(date))
+    }
+
     fun saveDay(
         date: LocalDate,
         dayType: DayType,
         note: String?,
         timeBlocks: List<TimeBlockInput>
     ) {
+        if (PublicHolidays.isHoliday(date)) return
         viewModelScope.launch {
             val state = _uiState.value
-            if (dayType == DayType.SPECIAL_VACATION && checkSpecialVacationEligibility.isBlocked(date, state.isSpecialVacationPaidOut)) {
-                return@launch
-            }
             val existingDay = state.editingDay
-
-            // An overtime day needs a positive overtime balance before that date.
-            // An existing overtime day stays editable, e.g. to add a note.
-            if (dayType == DayType.OVERTIME_DAY &&
-                existingDay?.dayType != DayType.OVERTIME_DAY &&
-                (state.overtimeMinutesBefore(date) <= 0 || !state.hasDailyTarget(date))
-            ) {
+            if (!canSaveDay(date, dayType, existingDay, state)) {
                 return@launch
             }
 
-            // Derive day-level location: if all blocks agree → use that; otherwise first block
-            val dayLocation = if (timeBlocks.isEmpty()) {
-                existingDay?.location ?: WorkLocation.HOME_OFFICE
+            val isBusinessTrip = dayType == DayType.BUSINESS_TRIP
+            val dayLocation = if (isBusinessTrip) {
+                WorkLocation.OFFICE
             } else {
-                timeBlocks.first().location
+                timeBlocks.firstOrNull()?.location ?: existingDay?.location ?: WorkLocation.HOME_OFFICE
             }
 
             val workDayId = workDayRepository.saveWorkDay(
@@ -426,7 +443,7 @@ private data class MonthConfig(
                         startTime = block.startTime,
                         endTime = block.endTime,
                         isDuration = block.isDuration,
-                        location = block.location
+                        location = if (isBusinessTrip) WorkLocation.OFFICE else block.location
                     )
                 )
             }

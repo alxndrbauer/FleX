@@ -10,6 +10,7 @@ import com.flex.data.update.UpdateDownloader
 import com.flex.data.update.UpdateInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,27 +57,33 @@ class AppUpdateViewModel @Inject constructor(
     }
 
     fun startUpdate() {
-        val update = _uiState.value.pendingUpdate ?: return
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            UpdateDownloader.openInstallPermissionSettings(context)
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isDownloading = true) }
-            val result = runCatching {
-                UpdateDownloader.downloadAndInstall(
-                    context = context,
-                    downloadUrl = update.downloadUrl
-                )
-            }
-            _uiState.update {
-                it.copy(
-                    isDownloading = false,
-                    pendingUpdate = null,
-                    errorMessage = result.exceptionOrNull()?.let { error ->
-                        "Download fehlgeschlagen: ${error.localizedMessage ?: "Unbekannter Fehler"}"
+        val current = _uiState.value
+        val update = current.pendingUpdate
+        if (!current.isDownloading && update != null) {
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                UpdateDownloader.openInstallPermissionSettings(context)
+            } else {
+                _uiState.update { it.copy(isDownloading = true, errorMessage = null) }
+                viewModelScope.launch {
+                    val result = runCatching {
+                        UpdateDownloader.downloadAndInstall(
+                            context = context,
+                            downloadUrl = update.downloadUrl
+                        )
                     }
-                )
+                    result.exceptionOrNull()?.let { error ->
+                        if (error is CancellationException) throw error
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isDownloading = false,
+                            pendingUpdate = if (result.isSuccess) null else it.pendingUpdate,
+                            errorMessage = result.exceptionOrNull()?.let { error ->
+                                "Download fehlgeschlagen: ${error.localizedMessage ?: "Unbekannter Fehler"}"
+                            }
+                        )
+                    }
+                }
             }
         }
     }

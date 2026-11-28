@@ -6,11 +6,15 @@ import com.flex.data.local.entity.HolidayCacheEntity
 import com.flex.domain.model.FederalState
 import com.flex.domain.model.PublicHolidays
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -63,13 +67,20 @@ class HolidayRepositoryImplRoomTest {
     }
 
     @Test
-    fun `API success - insertAll is called with persisted holidays`() = runTest {
+    fun `API success - replaceForYearAndState is called atomically with persisted holidays`() = runTest {
         whenever(apiService.fetchHolidays(year, state)).thenReturn(apiHolidays)
 
         repository.getHolidays(year, state)
 
-        verify(holidayCacheDao, times(1)).deleteForYearAndState(year, state.code)
-        verify(holidayCacheDao, times(1)).insertAll(any())
+        val captor = argumentCaptor<List<HolidayCacheEntity>>()
+        verify(holidayCacheDao, times(1))
+            .replaceForYearAndState(eq(year), eq(state.code), captor.capture())
+        verify(holidayCacheDao, never()).deleteForYearAndState(any(), any())
+        verify(holidayCacheDao, never()).insertAll(any())
+
+        val persisted = captor.firstValue
+        assertThat(persisted.map { it.date }).containsAtLeast("2025-01-01", "2025-04-18", "2025-12-24", "2025-12-31")
+        assertThat(persisted.all { it.year == year && it.federalState == state.code }).isTrue()
     }
 
     @Test
@@ -107,7 +118,24 @@ class HolidayRepositoryImplRoomTest {
         repository.getHolidays(year, state)
 
         verify(apiService, times(1)).fetchHolidays(year, state)
-        verify(holidayCacheDao, times(1)).insertAll(any())
+        verify(holidayCacheDao, times(1)).replaceForYearAndState(eq(year), eq(state.code), any())
         verify(holidayCacheDao, never()).getHolidays(any(), any())
+    }
+
+    @Test
+    fun `API cancellation - CancellationException is rethrown without fallback or cache poisoning`() = runTest {
+        whenever(apiService.fetchHolidays(year, FederalState.BAVARIA))
+            .thenThrow(CancellationException("coroutine cancelled"))
+            .thenReturn(apiHolidays)
+
+        assertThrows<CancellationException> {
+            repository.getHolidays(year, FederalState.BAVARIA)
+        }
+
+        verify(holidayCacheDao, never()).getHolidays(any(), any())
+
+        val afterRetry = repository.getHolidays(year, FederalState.BAVARIA)
+        assertThat(afterRetry).containsKey(LocalDate.of(2025, 1, 1))
+        verify(apiService, times(2)).fetchHolidays(year, FederalState.BAVARIA)
     }
 }

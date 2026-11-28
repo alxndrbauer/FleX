@@ -23,11 +23,18 @@ import com.flex.support.TestDates
 import com.flex.support.fixedClock
 import com.flex.widget.WidgetUpdater
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -108,7 +115,7 @@ class WorkSessionCoordinatorTest {
         verify(clockInUseCase).invoke(WorkLocation.HOME_OFFICE)
         verify(context).startForegroundService(any<Intent>())
         verify(breakWarningScheduler).scheduleWarning(LocalTime.of(9, 15))
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -125,7 +132,7 @@ class WorkSessionCoordinatorTest {
         assertThat(result).isTrue()
         verify(context, never()).startForegroundService(any())
         verify(breakWarningScheduler).scheduleWarning(LocalTime.of(9, 15))
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -168,7 +175,7 @@ class WorkSessionCoordinatorTest {
         assertThat(blockId).isEqualTo(42L)
         verify(context).startForegroundService(any())
         verify(breakWarningScheduler).scheduleWarning(LocalTime.of(9, 15))
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -195,7 +202,7 @@ class WorkSessionCoordinatorTest {
         assertThat(result).isTrue()
         verify(breakWarningScheduler).cancelWarning()
         verify(context).stopService(any())
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -223,7 +230,7 @@ class WorkSessionCoordinatorTest {
         assertThat(result).isTrue()
         verify(breakWarningScheduler).cancelWarning()
         verify(context).startForegroundService(any())
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -239,7 +246,7 @@ class WorkSessionCoordinatorTest {
         assertThat(result).isTrue()
         verify(breakWarningScheduler).cancelWarning()
         verify(context, never()).startForegroundService(any())
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -266,7 +273,7 @@ class WorkSessionCoordinatorTest {
         verify(clockInUseCase).invoke(null)
         verify(context).startForegroundService(any())
         verify(breakWarningScheduler).scheduleWarning(LocalTime.of(9, 15))
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -281,7 +288,7 @@ class WorkSessionCoordinatorTest {
 
         assertThat(result).isTrue()
         verify(context).startForegroundService(any())
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -309,7 +316,7 @@ class WorkSessionCoordinatorTest {
         verify(undoAutoClockUseCase).invoke()
         verify(breakWarningScheduler).cancelWarning()
         verify(context).stopService(any())
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
     }
 
@@ -328,7 +335,106 @@ class WorkSessionCoordinatorTest {
         )
 
         verify(breakWarningScheduler).scheduleWarning(LocalTime.of(9, 15))
-        verify(widgetUpdater).updateAll()
+        verify(widgetUpdater, never()).updateAll()
         verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
+    }
+
+    @Test
+    fun `syncSystemState updates widgets directly and skips event bus when emitDataChange is false`() = runTest {
+        coordinator.syncSystemState(
+            isRunning = false,
+            isPaused = false,
+            settings = Settings(workTimerNotificationEnabled = true, breakWarningEnabled = true),
+            emitDataChange = false
+        )
+
+        verify(widgetUpdater).updateAll()
+        verify(dataChangeEventBus, never()).emit(any())
+    }
+
+    @Test
+    fun `resume delegates to clockIn without deadlocking on mutex`() = runTest {
+        whenever(clockInUseCase(null)).thenReturn(true)
+        whenever(workDayRepository.getWorkDay(TestDates.FRIDAY)).thenReturn(
+            flow {
+                delay(10)
+                emit(runningWorkDay)
+            }
+        )
+
+        val result = coordinator.resume()
+
+        assertThat(result).isTrue()
+        verify(clockInUseCase).invoke(null)
+        verify(dataChangeEventBus).emit(DataChangeEvent.WorkDayChanged)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `concurrent clockIn and clockOut are serialized by mutex without interleaving`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var clockOutStartedDuringClockIn = false
+        var clockInFinished = false
+
+        whenever(clockInUseCase(null)).thenReturn(true)
+        whenever(workDayRepository.getWorkDay(TestDates.FRIDAY)).thenReturn(
+            flow {
+                gate.await()
+                clockInFinished = true
+                emit(runningWorkDay)
+            }
+        )
+        whenever(autoClockOutUseCase()).doAnswer {
+            if (!clockInFinished) {
+                clockOutStartedDuringClockIn = true
+            }
+            true
+        }
+
+        val job1 = async { coordinator.clockIn() }
+        runCurrent()
+        val job2 = async { coordinator.clockOut() }
+        runCurrent()
+
+        assertThat(clockOutStartedDuringClockIn).isFalse()
+
+        gate.complete(Unit)
+        assertThat(job1.await()).isTrue()
+        assertThat(job2.await()).isTrue()
+        assertThat(clockOutStartedDuringClockIn).isFalse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `concurrent syncSystemState and clockOut are serialized by mutex`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var syncFinished = false
+        var clockOutStartedDuringSync = false
+
+        whenever(workDayRepository.getWorkDay(TestDates.FRIDAY)).thenReturn(
+            flow {
+                gate.await()
+                syncFinished = true
+                emit(runningWorkDay)
+            }
+        )
+        whenever(autoClockOutUseCase()).doAnswer {
+            if (!syncFinished) {
+                clockOutStartedDuringSync = true
+            }
+            true
+        }
+
+        val job1 = async { coordinator.syncSystemState() }
+        runCurrent()
+        val job2 = async { coordinator.clockOut() }
+        runCurrent()
+
+        assertThat(clockOutStartedDuringSync).isFalse()
+
+        gate.complete(Unit)
+        job1.await()
+        assertThat(job2.await()).isTrue()
+        assertThat(clockOutStartedDuringSync).isFalse()
     }
 }

@@ -54,7 +54,7 @@ internal fun SpecialVacationStatusCard(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Die 5 Sonderurlaubstage für $selectedYear wurden vollständig zur Auszahlung markiert.",
+                    text = specialVacationPaidOutStatusText(vacationInfo.specialDays, selectedYear),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,7 +104,10 @@ internal fun SpecialVacationStatusCard(
                         onClick = onShowPayoutDialog,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Sonderurlaub auszahlen (5 Tage)", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = specialVacationPayoutButtonText(vacationInfo.specialDays),
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 } else if (vacationInfo.usedSpecialDays > 0) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -122,6 +125,7 @@ internal fun SpecialVacationStatusCard(
 @Composable
 internal fun SpecialVacationPayoutDialog(
     selectedYear: Int,
+    specialDays: Int,
     plannedSpecialDays: Int,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
@@ -131,11 +135,7 @@ internal fun SpecialVacationPayoutDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sonderurlaub auszahlen") },
         text = {
-            if (plannedSpecialDays > 0) {
-                Text("Du hast noch $plannedSpecialDays Sonderurlaubstage im Kalender geplant. Beim Auszahlen werden diese gelöscht und alle 5 Tage als ausgezahlt markiert. Möchtest du fortfahren?")
-            } else {
-                Text("Möchtest du alle 5 Tage Sonderurlaub für $selectedYear auszahlen lassen? Sie stehen danach nicht mehr im Kalender zur Verfügung.")
-            }
+            Text(specialVacationPayoutDialogText(specialDays, selectedYear, plannedSpecialDays))
         },
         confirmButton = {
             Button(onClick = {
@@ -156,6 +156,7 @@ internal fun SpecialVacationPayoutDialog(
 @Composable
 internal fun SpecialVacationRevertDialog(
     selectedYear: Int,
+    specialDays: Int,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -164,7 +165,7 @@ internal fun SpecialVacationRevertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Auszahlung widerrufen") },
         text = {
-            Text("Möchtest du die Auszahlung des Sonderurlaubs für $selectedYear widerrufen? Die 5 Tage stehen dir anschließend wieder im Kalender zur Verfügung.")
+            Text(specialVacationRevertDialogText(specialDays, selectedYear))
         },
         confirmButton = {
             Button(onClick = {
@@ -181,3 +182,26 @@ internal fun SpecialVacationRevertDialog(
         }
     )
 }
+
+internal fun specialVacationPaidOutStatusText(specialDays: Int, selectedYear: Int): String =
+    "Die $specialDays Sonderurlaubstage für $selectedYear wurden vollständig zur Auszahlung markiert."
+
+internal fun specialVacationPayoutButtonText(specialDays: Int): String =
+    "Sonderurlaub auszahlen ($specialDays Tage)"
+
+internal fun specialVacationPayoutDialogText(
+    specialDays: Int,
+    selectedYear: Int,
+    plannedSpecialDays: Int
+): String = if (plannedSpecialDays > 0) {
+    "Du hast noch $plannedSpecialDays Sonderurlaubstage im Kalender geplant. " +
+        "Beim Auszahlen werden diese gelöscht und alle $specialDays Tage als ausgezahlt markiert. " +
+        "Möchtest du fortfahren?"
+} else {
+    "Möchtest du alle $specialDays Tage Sonderurlaub für $selectedYear auszahlen lassen? " +
+        "Sie stehen danach nicht mehr im Kalender zur Verfügung."
+}
+
+internal fun specialVacationRevertDialogText(specialDays: Int, selectedYear: Int): String =
+    "Möchtest du die Auszahlung des Sonderurlaubs für $selectedYear widerrufen? " +
+        "Die $specialDays Tage stehen dir anschließend wieder im Kalender zur Verfügung."

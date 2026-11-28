@@ -11,7 +11,6 @@ import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
-import kotlinx.coroutines.flow.firstOrNull
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
@@ -25,12 +24,10 @@ class YearClosingCascadeHelper @Inject constructor(
     private val calculateFlextime: CalculateFlextimeUseCase = CalculateFlextimeUseCase(CalculateDayWorkTimeUseCase())
 ) {
     suspend fun cascadeIfNeeded(affectedYear: Int) {
-        val settings = settingsRepository.getSettings().firstOrNull() ?: return
+        val settings = settingsRepository.getSettingsSync() ?: return
         if (affectedYear >= settings.settingsYear) return
 
-        val closings = runCatching { settingsRepository.getYearClosings() }.getOrNull()
-            ?.firstOrNull()
-            .orEmpty()
+        val closings = settingsRepository.getYearClosingsSync()
             .associateBy { it.year }
         if (closings.isEmpty()) return
 
@@ -38,7 +35,7 @@ class YearClosingCascadeHelper @Inject constructor(
             .filter { it >= affectedYear && it < settings.settingsYear }
             .minOrNull() ?: return
 
-        val workTimeRules = settingsRepository.getWorkTimeRules().firstOrNull().orEmpty()
+        val workTimeRules = settingsRepository.getWorkTimeRulesSync()
 
         var prevEndFlex = closings[startYear]?.startFlextimeMinutes ?: 0
         var prevEndOvertime = closings[startYear]?.startOvertimeMinutes ?: 0

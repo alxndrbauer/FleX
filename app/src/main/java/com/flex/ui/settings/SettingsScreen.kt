@@ -3,6 +3,7 @@ package com.flex.ui.settings
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.graphics.drawable.Icon
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +37,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flex.BuildConfig
 import com.flex.R
 import com.flex.data.update.UpdateChecker
@@ -70,7 +71,10 @@ import com.flex.ui.settings.dialogs.SettingsScreenDialogs
 import com.flex.ui.update.UpdateDialog
 import com.flex.ui.yearchange.YearChangeDialog
 import com.flex.ui.yearchange.YearChangeViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private const val SETTINGS_TAG = "SettingsScreen"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,14 +90,14 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     yearChangeViewModel: YearChangeViewModel = hiltViewModel()
 ) {
-    val settings by viewModel.settings.collectAsState()
-    val quotaRules by viewModel.quotaRules.collectAsState()
-    val workTimeRules by viewModel.workTimeRules.collectAsState()
-    val themeMode by viewModel.themeMode.collectAsState()
-    val gaugeColorScheme by viewModel.gaugeColorScheme.collectAsState()
-    val betaUpdatesEnabled by viewModel.betaUpdatesEnabled.collectAsState()
-    val appIconVariant by viewModel.appIconVariant.collectAsState()
-    val yearChangeState by yearChangeViewModel.uiState.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val quotaRules by viewModel.quotaRules.collectAsStateWithLifecycle()
+    val workTimeRules by viewModel.workTimeRules.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val gaugeColorScheme by viewModel.gaugeColorScheme.collectAsStateWithLifecycle()
+    val betaUpdatesEnabled by viewModel.betaUpdatesEnabled.collectAsStateWithLifecycle()
+    val appIconVariant by viewModel.appIconVariant.collectAsStateWithLifecycle()
+    val yearChangeState by yearChangeViewModel.uiState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -430,14 +434,21 @@ fun SettingsScreen(
                     },
                     onClick = {
                         if (!isCheckingUpdate) {
+                            isCheckingUpdate = true
                             scope.launch {
-                                isCheckingUpdate = true
-                                val update = UpdateChecker.checkForUpdate(
-                                    BuildConfig.VERSION_CODE,
-                                    includeBeta = betaUpdatesEnabled
-                                )
-                                isCheckingUpdate = false
-                                if (update != null) pendingUpdate = update else activeDialog = SettingsDialogType.NO_UPDATE
+                                try {
+                                    val update = UpdateChecker.checkForUpdate(
+                                        BuildConfig.VERSION_CODE,
+                                        includeBeta = betaUpdatesEnabled
+                                    )
+                                    if (update != null) {
+                                        pendingUpdate = update
+                                    } else {
+                                        activeDialog = SettingsDialogType.NO_UPDATE
+                                    }
+                                } finally {
+                                    isCheckingUpdate = false
+                                }
                             }
                         }
                     }
@@ -493,24 +504,35 @@ fun SettingsScreen(
         UpdateDialog(
             updateInfo = update,
             isDownloading = isDownloading,
-            onDismiss = { pendingUpdate = null },
+            onDismiss = { if (!isDownloading) pendingUpdate = null },
             onUpdate = {
-                if (!context.packageManager.canRequestPackageInstalls()) {
-                    UpdateDownloader.openInstallPermissionSettings(context)
-                } else {
-                    scope.launch {
+                if (!isDownloading) {
+                    if (!context.packageManager.canRequestPackageInstalls()) {
+                        UpdateDownloader.openInstallPermissionSettings(context)
+                    } else {
                         isDownloading = true
-                        runCatching {
-                            UpdateDownloader.downloadAndInstall(context, update.downloadUrl)
-                        }.onFailure { error ->
-                            Toast.makeText(
-                                context,
-                                "Download fehlgeschlagen: ${error.localizedMessage ?: "Unbekannter Fehler"}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                        scope.launch {
+                            try {
+                                val result = runCatching {
+                                    UpdateDownloader.downloadAndInstall(context, update.downloadUrl)
+                                }
+                                result.exceptionOrNull()?.let { error ->
+                                    if (error is CancellationException) throw error
+                                    Log.w(SETTINGS_TAG, "Update download failed", error)
+                                    val msg = error.localizedMessage ?: "Unbekannter Fehler"
+                                    Toast.makeText(
+                                        context,
+                                        "Download fehlgeschlagen: $msg",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                                if (result.isSuccess) {
+                                    pendingUpdate = null
+                                }
+                            } finally {
+                                isDownloading = false
+                            }
                         }
-                        isDownloading = false
-                        pendingUpdate = null
                     }
                 }
             }

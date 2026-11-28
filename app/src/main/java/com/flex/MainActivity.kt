@@ -31,6 +31,7 @@ import com.flex.automation.AutomationRestorer
 import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.OnboardingPreferences
 import com.flex.data.local.ThemePreferences
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.ThemeMode
 import com.flex.domain.model.WorkLocation
 import com.flex.ui.navigation.FlexNavGraph
@@ -42,7 +43,53 @@ import com.flex.ui.update.UpdateDialog
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
+
+internal const val SHORTCUT_ACTION_EXTRA = "shortcut_action"
+internal const val HOLIDAY_CLOCK_IN_BLOCKED_MSG = "Feiertag – Einstempeln nicht möglich"
+
+internal fun shouldHandleShortcutOnCreate(hasSavedInstanceState: Boolean): Boolean = !hasSavedInstanceState
+
+internal fun shouldNavigateShortcutEvent(onboardingCompleted: Boolean): Boolean = onboardingCompleted
+
+internal fun handleShortcutAction(
+    intent: Intent?,
+    isNewIntent: Boolean,
+    onboardingCompleted: Boolean,
+    onClockIn: (WorkLocation) -> Unit,
+    onNavigateMonthNewIntent: (String) -> Unit,
+    onSetInitialRoute: (String) -> Unit
+) {
+    when (intent?.getStringExtra(SHORTCUT_ACTION_EXTRA)) {
+        "CLOCK_IN_OFFICE" -> onClockIn(WorkLocation.OFFICE)
+        "CLOCK_IN_HOME_OFFICE" -> onClockIn(WorkLocation.HOME_OFFICE)
+        "NAVIGATE_MONTH" -> {
+            val monthRoute = Screen.Month.createRoute()
+            if (isNewIntent) {
+                if (shouldNavigateShortcutEvent(onboardingCompleted)) {
+                    onNavigateMonthNewIntent(monthRoute)
+                }
+            } else {
+                onSetInitialRoute(monthRoute)
+            }
+        }
+    }
+    intent?.removeExtra(SHORTCUT_ACTION_EXTRA)
+}
+
+internal suspend fun performShortcutClockIn(
+    location: WorkLocation,
+    today: LocalDate,
+    workSessionCoordinator: WorkSessionCoordinator,
+    onHolidayBlocked: () -> Unit
+) {
+    val clockedIn = workSessionCoordinator.clockIn(location)
+    if (!clockedIn && PublicHolidays.isHoliday(today)) {
+        onHolidayBlocked()
+    }
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -51,6 +98,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var onboardingPreferences: OnboardingPreferences
     @Inject lateinit var workSessionCoordinator: WorkSessionCoordinator
     @Inject lateinit var automationRestorer: AutomationRestorer
+    @Inject lateinit var clock: Clock
 
     private val updateViewModel: AppUpdateViewModel by viewModels()
     private val initialRouteState = mutableStateOf<String?>(null)
@@ -64,7 +112,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleShortcutIntent(intent, isNewIntent = false)
+        if (shouldHandleShortcutOnCreate(hasSavedInstanceState = savedInstanceState != null)) {
+            handleShortcutIntent(intent, isNewIntent = false)
+        }
         requestNotificationPermissionIfNeeded()
         requestPromotedNotificationPermissionIfNeeded()
         window.decorView.isForceDarkAllowed = false
@@ -86,12 +136,14 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(navController) {
                 navigationEvents.collect { route ->
-                    navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+                    if (shouldNavigateShortcutEvent(onboardingPreferences.completedFlow.value)) {
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
                     }
                 }
             }
@@ -136,6 +188,7 @@ class MainActivity : ComponentActivity() {
                             onOnboardingFinished = { onboardingPreferences.setCompleted() },
                             onOnboardingReset = { onboardingPreferences.reset() },
                             initialRoute = initialRouteState.value,
+                            onInitialRouteConsumed = { initialRouteState.value = null },
                             navController = navController
                         )
                     }
@@ -166,26 +219,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleShortcutIntent(intent: Intent?, isNewIntent: Boolean) {
-        when (intent?.getStringExtra("shortcut_action")) {
-            "CLOCK_IN_OFFICE" -> {
+        handleShortcutAction(
+            intent = intent,
+            isNewIntent = isNewIntent,
+            onboardingCompleted = onboardingPreferences.completedFlow.value,
+            onClockIn = { location ->
                 lifecycleScope.launch {
-                    workSessionCoordinator.clockIn(WorkLocation.OFFICE)
+                    performShortcutClockIn(
+                        location = location,
+                        today = LocalDate.now(clock),
+                        workSessionCoordinator = workSessionCoordinator,
+                        onHolidayBlocked = {
+                            Toast.makeText(
+                                this@MainActivity,
+                                HOLIDAY_CLOCK_IN_BLOCKED_MSG,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
                 }
-            }
-            "CLOCK_IN_HOME_OFFICE" -> {
-                lifecycleScope.launch {
-                    workSessionCoordinator.clockIn(WorkLocation.HOME_OFFICE)
-                }
-            }
-            "NAVIGATE_MONTH" -> {
-                val monthRoute = Screen.Month.createRoute()
-                if (isNewIntent) {
-                    navigationEvents.tryEmit(monthRoute)
-                } else {
-                    initialRouteState.value = monthRoute
-                }
-            }
-        }
+            },
+            onNavigateMonthNewIntent = { monthRoute -> navigationEvents.tryEmit(monthRoute) },
+            onSetInitialRoute = { monthRoute -> initialRouteState.value = monthRoute }
+        )
     }
 
     private fun requestNotificationPermissionIfNeeded() {

@@ -18,6 +18,7 @@ import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.CheckBreakViolationUseCase
 import com.flex.domain.usecase.CheckTimeBlockOverlapUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
@@ -62,6 +63,15 @@ class MonthViewModelBehaviorSpec : BehaviorSpec({
         Dispatchers.resetMain()
     }
 
+    fun toDayDelta(
+        flextimeBalance: ((List<WorkDay>) -> FlextimeBalance)?,
+        day: WorkDay,
+        availableBefore: Long
+    ): DayFlextimeDelta {
+        val bal = flextimeBalance?.invoke(listOf(day)) ?: return DayFlextimeDelta(0L, 0L)
+        return DayFlextimeDelta(bal.totalMinutes, bal.overtimeMinutes - availableBefore)
+    }
+
     fun setupMonthViewModel(
         customDays: Map<YearMonth, List<WorkDay>> = emptyMap(),
         workDayRepository: WorkDayRepository = mockk(relaxed = true),
@@ -93,6 +103,9 @@ class MonthViewModelBehaviorSpec : BehaviorSpec({
         every { calculateFlextime(any(), any(), any(), any()) } answers {
             flextimeBalance?.invoke(firstArg()) ?: FlextimeBalance()
         }
+        every { calculateFlextime.calculateDayDelta(any(), any(), any(), any()) } answers {
+            toDayDelta(flextimeBalance, firstArg(), thirdArg())
+        }
         every { calculateQuota(any(), any(), any(), any(), any(), any()) } returns QuotaStatus()
         every { dataChangeEventBus.events } returns MutableSharedFlow()
         every { buildPrognosisDays(any(), any(), any(), any()) } answers { secondArg() }
@@ -116,6 +129,7 @@ class MonthViewModelBehaviorSpec : BehaviorSpec({
             checkBreakViolation = checkBreakViolation,
             buildPrognosisDays = buildPrognosisDays,
             checkTimeBlockOverlap = checkTimeBlockOverlap,
+            ioDispatcher = testDispatcher,
             clock = fixedClock()
         )
         return Pair(workDayRepository, vm)
@@ -591,6 +605,7 @@ class MonthViewModelBehaviorSpec : BehaviorSpec({
             calculateDayWorkTime, calculateQuota, realCalc,
             dataChangeEventBus, prepareExportData, exportService,
             checkBreakViolation, buildPrognosisDays,
+            ioDispatcher = testDispatcher,
             clock = fixedClock()
         )
 

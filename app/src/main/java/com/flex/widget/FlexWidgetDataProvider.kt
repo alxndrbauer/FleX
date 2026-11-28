@@ -3,7 +3,9 @@ package com.flex.widget
 import com.flex.data.local.PausePreferences
 import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
+import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
@@ -43,6 +45,7 @@ class FlexWidgetDataProvider @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getWidgetStateFlow(): Flow<WidgetState> {
         val today = LocalDate.now(clock)
+        pausePreferences?.clearIfStale()
         val pauseFlow = pausePreferences?.isPausedFlow ?: flowOf(false)
 
         return settingsRepository.getSettings().flatMapLatest { settings ->
@@ -60,13 +63,15 @@ class FlexWidgetDataProvider @Inject constructor(
                 yearDaysFlow,
                 pauseFlow
             ) { workDay, workTimeRules, yearDays, isPausedFromFlow ->
-                calculateState(today, workDay, settings, workTimeRules, yearDays, isPausedFromFlow)
+                val effectivePaused = if (pausePreferences?.clearIfStale() == true) false else isPausedFromFlow
+                calculateState(today, workDay, settings, workTimeRules, yearDays, effectivePaused)
             }
         }
     }
 
     suspend fun getWidgetState(): WidgetState {
         val today = LocalDate.now(clock)
+        pausePreferences?.clearIfStale()
         val workDay = workDayRepository.getWorkDay(today).first()
         val settings = settingsRepository.getSettings().first()
         val workTimeRules = settingsRepository.getWorkTimeRules().first()
@@ -90,13 +95,18 @@ class FlexWidgetDataProvider @Inject constructor(
         yearDays: List<WorkDay>,
         isPaused: Boolean
     ): WidgetState {
+        val isHoliday = PublicHolidays.isHoliday(today)
         val rule = settingsRepository.getWorkTimeRuleForDate(today, workTimeRules)
-        val targetMinutesToday = getDailyWorkTargetMinutes(
-            today,
-            workDay?.dayType,
-            settings.dailyWorkMinutes,
-            rule
-        ).toLong()
+        val targetMinutesToday = if (isHoliday) {
+            0L
+        } else {
+            getDailyWorkTargetMinutes(
+                today,
+                workDay?.dayType,
+                settings.dailyWorkMinutes,
+                rule
+            ).toLong()
+        }
 
         val allBlocks = workDay?.timeBlocks ?: emptyList()
         val runningBlock = allBlocks.find { it.endTime == null }
@@ -132,10 +142,8 @@ class FlexWidgetDataProvider @Inject constructor(
             null
         }
 
-        // Flextime Balance calculation (year days including live today)
-        val todayWithNow = (workDay ?: WorkDay(date = today, location = currentLocation, dayType = DayType.WORK))
-            .copy(dayType = workDay?.dayType ?: DayType.WORK, timeBlocks = blocksForCalc)
-        val liveYearDays = yearDays.filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
+        val liveToday = buildLiveTodayList(today, workDay, currentLocation, blocksForCalc, isHoliday)
+        val liveYearDays = yearDays.filter { !it.isPlanned && it.date != today } + liveToday
         val flextimeBalance = calculateFlextime(
             liveYearDays,
             settings,
@@ -143,10 +151,9 @@ class FlexWidgetDataProvider @Inject constructor(
             workTimeRules
         )
 
-        // Office Quota & Days calculation for current month
         val currentYearMonth = YearMonth.from(today)
         val monthDays = yearDays.filter { it.date.year == today.year && it.date.monthValue == today.monthValue }
-        val liveMonthDays = monthDays.filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
+        val liveMonthDays = monthDays.filter { !it.isPlanned && it.date != today } + liveToday
         val targetQuotaPercent = settings.officeQuotaPercent
         val targetOfficeDays = settings.officeQuotaMinDays
         val quotaStatus = calculateQuota?.invoke(
@@ -172,7 +179,21 @@ class FlexWidgetDataProvider @Inject constructor(
             isQuotaMet = quotaStatus?.quotaMet ?: false,
             projectedEndTime = prognosis?.projectedEndTime,
             breakMinutesToday = breakMinutesToday,
-            today = today
+            today = today,
+            isHoliday = isHoliday
         )
+    }
+
+    private fun buildLiveTodayList(
+        today: LocalDate,
+        workDay: WorkDay?,
+        currentLocation: WorkLocation,
+        blocksForCalc: List<TimeBlock>,
+        isHoliday: Boolean
+    ): List<WorkDay> {
+        if (isHoliday && workDay == null) return emptyList()
+        val todayWithNow = (workDay ?: WorkDay(date = today, location = currentLocation, dayType = DayType.WORK))
+            .copy(dayType = workDay?.dayType ?: DayType.WORK, timeBlocks = blocksForCalc)
+        return listOf(todayWithNow)
     }
 }

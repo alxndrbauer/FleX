@@ -32,9 +32,9 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
         actualQuota: QuotaStatus,
         projectedQuota: QuotaStatus = actualQuota,
         effectiveQuotaMinDays: Int,
-        effectiveQuotaPercent: Int = 40,
         monthWorkDays: List<WorkDay>,
-        targetMonthlyMinutes: Long
+        settings: Settings = Settings(),
+        workTimeRules: List<WorkTimeRule> = emptyList()
     ): DashboardForecast {
         val isQuotaMet = actualQuota.quotaMet
         val isProjectedQuotaMet = projectedQuota.quotaMet
@@ -89,22 +89,12 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
             }
         }
 
-        val actualWorkDays = monthWorkDays.filter {
-            it.dayType.isWorkLike && !it.isPlanned
-        }
-        val projectedFlextimeText = if (actualWorkDays.isNotEmpty() && actualQuota.remainingWorkDays > 0) {
-            val totalActualNet = actualWorkDays.sumOf {
-                calculateDayWorkTime(it.timeBlocks, it.dayType == DayType.BUSINESS_TRIP).netMinutes
-            }
-            val avgNetPerDay = totalActualNet / actualWorkDays.size
-            val projectedTotalNet = totalActualNet + (actualQuota.remainingWorkDays * avgNetPerDay)
-            val projectedDelta = projectedTotalNet - targetMonthlyMinutes
-            val sign = if (projectedDelta >= 0) "+" else "-"
-            val absDelta = kotlin.math.abs(projectedDelta)
-            val hours = absDelta / 60
-            val mins = absDelta % 60
-            "Voraussichtlich $sign${hours}h ${mins}min Gleitzeit zum Monatsende (bei aktuellem Schnitt)."
-        } else null
+        val projectedFlextimeText = calculateProjectedFlextimeText(
+            actualQuota = actualQuota,
+            monthWorkDays = monthWorkDays,
+            settings = settings,
+            workTimeRules = workTimeRules
+        )
 
         return DashboardForecast(
             quotaPacingText = pacingText,
@@ -123,15 +113,67 @@ class CalculateDashboardMetricsUseCase @Inject constructor(
         quotaStatus: QuotaStatus,
         effectiveQuotaMinDays: Int,
         monthWorkDays: List<WorkDay>,
-        targetMonthlyMinutes: Long
+        settings: Settings = Settings(),
+        workTimeRules: List<WorkTimeRule> = emptyList()
     ): DashboardForecast = calculateForecast(
         actualQuota = quotaStatus,
         projectedQuota = quotaStatus,
         effectiveQuotaMinDays = effectiveQuotaMinDays,
-        effectiveQuotaPercent = 40,
         monthWorkDays = monthWorkDays,
-        targetMonthlyMinutes = targetMonthlyMinutes
+        settings = settings,
+        workTimeRules = workTimeRules
     )
+
+    private fun calculateProjectedFlextimeText(
+        actualQuota: QuotaStatus,
+        monthWorkDays: List<WorkDay>,
+        settings: Settings,
+        workTimeRules: List<WorkTimeRule>
+    ): String? {
+        val actualMonthDays = monthWorkDays.filter { !it.isPlanned }
+        val actualWorkDays = actualMonthDays.filter { it.dayType.isWorkLike }
+        if (actualWorkDays.isEmpty() || actualQuota.remainingWorkDays <= 0) return null
+
+        val currentMonthFlexDelta = actualMonthDays.sumOf { day ->
+            when (day.dayType) {
+                DayType.WORK, DayType.BUSINESS_TRIP -> {
+                    val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
+                    val net = calculateDayWorkTime(day.timeBlocks, isBusinessTrip).netMinutes
+                    val isScheduled = day.date.dayOfWeek in workTimeRules.effectiveWorkDays(day.date) &&
+                        !PublicHolidays.isHoliday(day.date)
+                    if (isScheduled) net - workTimeRules.effectiveDailyTarget(day.date, settings) else net
+                }
+                DayType.SATURDAY_BONUS -> calculateDayWorkTime(day.timeBlocks, false).netMinutes
+                DayType.FLEX_DAY -> {
+                    val isScheduled = day.date.dayOfWeek in workTimeRules.effectiveWorkDays(day.date) &&
+                        !PublicHolidays.isHoliday(day.date)
+                    if (isScheduled) -workTimeRules.effectiveDailyTarget(day.date, settings).toLong() else 0L
+                }
+                DayType.VACATION, DayType.SPECIAL_VACATION, DayType.SICK_DAY, DayType.OVERTIME_DAY -> 0L
+            }
+        }
+
+        val scheduledWorkedDays = actualWorkDays.filter {
+            it.date.dayOfWeek in workTimeRules.effectiveWorkDays(it.date) && !PublicHolidays.isHoliday(it.date)
+        }
+        val avgDailyDelta = if (scheduledWorkedDays.isNotEmpty()) {
+            val totalScheduledDelta = scheduledWorkedDays.sumOf { day ->
+                val isBusinessTrip = day.dayType == DayType.BUSINESS_TRIP
+                val net = calculateDayWorkTime(day.timeBlocks, isBusinessTrip).netMinutes
+                net - workTimeRules.effectiveDailyTarget(day.date, settings)
+            }
+            totalScheduledDelta / scheduledWorkedDays.size
+        } else {
+            0L
+        }
+
+        val projectedDelta = currentMonthFlexDelta + (actualQuota.remainingWorkDays * avgDailyDelta)
+        val sign = if (projectedDelta >= 0) "+" else "-"
+        val absDelta = kotlin.math.abs(projectedDelta)
+        val hours = absDelta / 60
+        val mins = absDelta % 60
+        return "Voraussichtlich $sign${hours}h ${mins}min Gleitzeit zum Monatsende (bei aktuellem Schnitt)."
+    }
 
     fun calculateUpcomingEvents(
         today: LocalDate,

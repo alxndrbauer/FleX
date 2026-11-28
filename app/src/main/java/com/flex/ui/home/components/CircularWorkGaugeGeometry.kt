@@ -81,17 +81,21 @@ object CircularWorkGaugeGeometry {
         val clampedProgress = overtimeProgress.coerceIn(0f, 1f)
         val sweep = (clampedProgress * 360f).coerceIn(MIN_OVERTIME_SWEEP, MAX_OVERTIME_SWEEP)
         val bandWidth = strokeWidth * BAND_RATIO
-        val bandCenterRadius = diameter / 2f
+        val bandCenterRadius = (diameter / 2f).coerceAtLeast(0f)
 
         // Round caps extend half the band width past each end; shorten the drawn arc so the rounded ends
         // sit on the nominal start and end angles.
-        val capSweep = Math.toDegrees((bandWidth / 2f / bandCenterRadius).toDouble()).toFloat()
+        val capSweep = if (bandCenterRadius > 0f) {
+            Math.toDegrees((bandWidth / 2f / bandCenterRadius).toDouble()).toFloat()
+        } else {
+            0f
+        }
         val drawStart = START_ANGLE + capSweep
-        val drawSweep = sweep - 2f * capSweep
+        val drawSweep = (sweep - 2f * capSweep).coerceAtLeast(0f)
 
         val ringHalf = strokeWidth / 2f
         val outerRadius = bandCenterRadius + ringHalf
-        val innerOutlineRadius = bandCenterRadius - ringHalf
+        val innerOutlineRadius = (bandCenterRadius - ringHalf).coerceAtLeast(0f)
 
         // Tapered outer edge: width grows linearly from 0.1 px at 12 o'clock to full outlineWidth at the tip.
         // The band is centred on the outer ring edge, spanning outerRadius +/- w / 2.

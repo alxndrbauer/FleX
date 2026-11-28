@@ -1111,16 +1111,11 @@
     <ID>ReturnCount:WorkTimeRule.kt:fun hasDailyWorkTarget: Boolean</ID>
     <ID>ReturnCount:YearClosingCascadeHelper.kt:YearClosingCascadeHelper$suspend fun cascadeIfNeeded</ID>
     <ID>ReturnCount:YearContextResolver.kt:YearContextResolver$fun resolveSettingsForYear: Settings</ID>
-    <ID>SwallowedException:AboutScreen.kt:e: Exception</ID>
-    <ID>SwallowedException:BackupWorker.kt:BackupWorker$e: Exception</ID>
-    <ID>SwallowedException:EditDayDialogState.kt:e: Exception</ID>
-    <ID>TooGenericExceptionCaught:AboutScreen.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:AutomationRestoreReceiver.kt:AutomationRestoreReceiver$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BackupViewModel.kt:BackupViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BackupWorker.kt:BackupWorker$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BroadcastReceiverExt.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:CalendarSyncService.kt:CalendarSyncService$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:EditDayDialogState.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:FlexApplication.kt:FlexApplication$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MonthViewModel.kt:MonthViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:WifiMonitor.kt:WifiMonitor$e: Exception</ID>
@@ -1133,9 +1128,6 @@
     <ID>TooManyFunctions:SettingsRepositoryImpl.kt:SettingsRepositoryImpl : SettingsRepository</ID>
     <ID>TooManyFunctions:SettingsViewModel.kt:SettingsViewModel : ViewModel</ID>
     <ID>TooManyFunctions:WorkDayRepositoryImpl.kt:WorkDayRepositoryImpl : WorkDayRepository</ID>
-    <ID>UnusedParameter:CalculateDashboardMetricsUseCase.kt:CalculateDashboardMetricsUseCase$effectiveQuotaPercent: Int = 40</ID>
-    <ID>UnusedParameter:CircularWorkGauge.kt:statusColor: Color</ID>
-    <ID>UnusedParameter:CircularWorkGauge.kt:statusLabel: String?</ID>
     <ID>WildcardImport:WorkTimeRuleDao.kt:import androidx.room.*</ID>
   </CurrentIssues>
 </SmellBaseline>

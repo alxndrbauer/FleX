@@ -1,7 +1,11 @@
 package com.flex.domain.usecase
 
 import com.google.common.truth.Truth.assertThat
+import com.flex.domain.model.DayType
 import com.flex.domain.model.TimeBlock
+import com.flex.domain.model.WorkDay
+import com.flex.domain.model.WorkLocation
+import com.flex.support.TestDates
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalTime
@@ -754,6 +758,32 @@ class CalculateDayWorkTimeUseCaseTest {
         assertThat(split.officeGrossMinutes).isEqualTo(240L)
         assertThat(split.homeOfficeGrossMinutes).isEqualTo(0L)
         assertThat(split.officeNetMinutes).isEqualTo(240L)
+    }
+
+    @Test
+    fun `splitLocationMinutes preserves total net minutes without 1-minute rounding loss on mixed day`() {
+        val hoMorning = TimeBlock(1, 1, LocalTime.of(8, 0), LocalTime.of(11, 0), location = WorkLocation.HOME_OFFICE)
+        val offAfternoon = TimeBlock(2, 1, LocalTime.of(11, 0), LocalTime.of(16, 0), location = WorkLocation.OFFICE)
+        val mixedDay = WorkDay(
+            date = TestDates.MONDAY,
+            dayType = DayType.WORK,
+            timeBlocks = listOf(hoMorning, offAfternoon)
+        )
+
+        val mixedSplit = useCase.splitLocationMinutes(mixedDay)
+        assertThat(mixedSplit.officeNetMinutes).isEqualTo(281L)
+        assertThat(mixedSplit.homeOfficeNetMinutes).isEqualTo(169L)
+        assertThat(mixedSplit.officeNetMinutes + mixedSplit.homeOfficeNetMinutes).isEqualTo(450L)
+
+        val offOnly = TimeBlock(3, 2, LocalTime.of(8, 0), LocalTime.of(16, 0), location = WorkLocation.OFFICE)
+        val pureOffice = mixedDay.copy(timeBlocks = listOf(offOnly))
+        assertThat(useCase.splitLocationMinutes(pureOffice).officeNetMinutes).isEqualTo(450L)
+        assertThat(useCase.splitLocationMinutes(pureOffice).homeOfficeNetMinutes).isEqualTo(0L)
+
+        val hoOnly = TimeBlock(4, 3, LocalTime.of(8, 0), LocalTime.of(16, 0), location = WorkLocation.HOME_OFFICE)
+        val pureHo = mixedDay.copy(timeBlocks = listOf(hoOnly))
+        assertThat(useCase.splitLocationMinutes(pureHo).officeNetMinutes).isEqualTo(0L)
+        assertThat(useCase.splitLocationMinutes(pureHo).homeOfficeNetMinutes).isEqualTo(450L)
     }
 
     // Helper function to invoke use case with single block

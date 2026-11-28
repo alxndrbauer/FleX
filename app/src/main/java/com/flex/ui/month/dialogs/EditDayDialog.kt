@@ -87,8 +87,8 @@ fun EditDayDialog(
     onDelete: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    var dayType by remember { mutableStateOf(workDay.dayType) }
-    var note by remember { mutableStateOf(workDay.note ?: "") }
+    var dayType by remember(workDay.id, workDay.date) { mutableStateOf(workDay.dayType) }
+    var note by remember(workDay.id, workDay.date) { mutableStateOf(workDay.note ?: "") }
 
     val dialogState = calculateEditDayDialogState(
         workDay = workDay,
@@ -96,9 +96,9 @@ fun EditDayDialog(
         defaultStartTime = defaultStartTime.format(TimeFormatters.TIME_HH_MM)
     )
 
-    var selectedTab by remember { mutableIntStateOf(dialogState.selectedTab) }
+    var selectedTab by remember(workDay.id, workDay.date) { mutableIntStateOf(dialogState.selectedTab) }
 
-    val blocks = remember {
+    val blocks = remember(workDay.id, workDay.date) {
         mutableStateListOf(*dialogState.blocks.map { b ->
             MutableBlockState(
                 startText = TextFieldValue(b.startText),

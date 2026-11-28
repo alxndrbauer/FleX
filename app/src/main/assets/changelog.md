@@ -48,6 +48,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/) 
 - Add event diagnostics and catch-up triggers
 - Add self-healing keep-alive and event history
 - Unify quota office hours calculation across views and bump to 2.0.4-beta.4
+- Resolve review findings and fix flextime projection
 
 ## [1.8.2] - 2026-10-08
 

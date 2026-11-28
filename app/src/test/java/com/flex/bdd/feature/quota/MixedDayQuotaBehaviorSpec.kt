@@ -154,8 +154,8 @@ class MixedDayQuotaBehaviorSpec : BehaviorSpec({
         When("ein automatischer gesetzlicher Pausenabzug die Nettozeit reduziert") {
             // Vormittags 3h (180m) HO, Nachmittags 5h (300m) Büro direkt anschließend ohne Pause
             // Brutto = 480m. Gesetzliche Pause (>6h) = 30m -> Netto = 450m
-            // Büro-Netto: 300 * 450 / 480 = 281 min (5/8 von 450)
-            // HO-Netto:   180 * 450 / 480 = 168 min (3/8 von 450)
+            // Büro-Netto: 300 * 450 / 480 = 281.25 -> 281 min (5/8 von 450)
+            // HO-Netto:   450 - 281 = 169 min (168.75 gerundet, kein Rundungsverlust)
             val mixedDay = WorkDay(
                 id = 1L,
                 date = LocalDate.of(2026, 9, 1),
@@ -188,7 +188,7 @@ class MixedDayQuotaBehaviorSpec : BehaviorSpec({
 
             Then("wird die verminderte Nettozeit exakt im Verhältnis der Bruttozeiten 5 zu 3 aufgeteilt") {
                 status.officeMinutes shouldBe 281L
-                status.homeOfficeMinutes shouldBe 168L
+                status.homeOfficeMinutes shouldBe 169L
             }
         }
     }

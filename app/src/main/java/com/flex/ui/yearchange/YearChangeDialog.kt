@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,7 +40,7 @@ fun YearChangeDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!state.isApplying) onDismiss() },
         title = { Text("Jahr ${state.sourceYear} abschließen") },
         text = {
             Column {
@@ -66,6 +67,7 @@ fun YearChangeDialog(
                     label = { Text("Resturlaub übertragen (Tage)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    enabled = !state.isApplying,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -77,6 +79,7 @@ fun YearChangeDialog(
                     label = { Text("Jahresurlaub ${state.targetYear} (Tage)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    enabled = !state.isApplying,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -87,13 +90,19 @@ fun YearChangeDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (state.isApplying) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Jetzt nicht") }
+            TextButton(onClick = onDismiss, enabled = !state.isApplying) { Text("Jetzt nicht") }
         },
         confirmButton = {
             TextButton(
+                enabled = !state.isApplying,
                 onClick = {
                     val carryOver = carryOverInput.toIntOrNull() ?: state.remainingVacationDays
                     val annual = annualInput.toIntOrNull() ?: state.currentAnnualVacationDays

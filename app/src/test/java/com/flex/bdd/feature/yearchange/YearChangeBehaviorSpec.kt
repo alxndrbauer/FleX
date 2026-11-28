@@ -9,6 +9,7 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
+import com.flex.support.fixedClock
 import com.flex.ui.yearchange.YearChangeViewModel
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -88,7 +89,8 @@ class YearChangeBehaviorSpec : BehaviorSpec({
             workDayRepository,
             settingsRepository,
             getSettings,
-            calculateFlextime
+            calculateFlextime,
+            fixedClock()
         )
 
         When("die Jahreswechsel-Berechnung durchgeführt wird") {
@@ -190,7 +192,8 @@ class YearChangeBehaviorSpec : BehaviorSpec({
             workDayRepository,
             settingsRepository,
             getSettings,
-            calculateFlextime
+            calculateFlextime,
+            fixedClock()
         )
 
         When("der Jahreswechsel angewendet wird") {
@@ -229,7 +232,8 @@ class YearChangeBehaviorSpec : BehaviorSpec({
             workDayRepository,
             settingsRepository,
             getSettings,
-            calculateFlextime
+            calculateFlextime,
+            fixedClock()
         )
 
         When("das Einstellungsjahr älter als das aktuelle Kalenderjahr ist") {

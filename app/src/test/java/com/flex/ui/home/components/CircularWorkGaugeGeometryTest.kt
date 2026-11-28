@@ -173,4 +173,42 @@ class CircularWorkGaugeGeometryTest {
         assertThat(bottomHalf.textArcStartAngle).isWithin(0.001f).of(18f + 45f)
         assertThat(bottomHalf.textArcSweepAngle).isWithin(0.001f).of(-90f)
     }
+
+    @Test
+    fun `computeOvertimeGeometry guards zero and negative diameter without NaN or negative radii`() {
+        listOf(0f, -12f).forEach { badDiameter ->
+            val geometry = CircularWorkGaugeGeometry.computeOvertimeGeometry(
+                centerX = 100f,
+                centerY = 100f,
+                diameter = badDiameter,
+                strokeWidth = 24f,
+                outlineWidth = 3f,
+                overtimeProgress = 0.25f
+            )
+
+            assertThat(geometry.bandCenterRadius).isEqualTo(0f)
+            assertThat(geometry.capSweep).isEqualTo(0f)
+            assertThat(geometry.drawSweep).isAtLeast(0f)
+            assertThat(geometry.innerOutlineRadius).isEqualTo(0f)
+            assertThat(geometry.drawStart.isFinite()).isTrue()
+            assertThat(geometry.tipX.isFinite()).isTrue()
+            assertThat(geometry.tipY.isFinite()).isTrue()
+            assertThat(geometry.taperOutlinePoints.all { it.x.isFinite() && it.y.isFinite() }).isTrue()
+        }
+    }
+
+    @Test
+    fun `computeOvertimeGeometry clamps drawSweep to zero when capSweep exceeds half sweep`() {
+        val geometry = CircularWorkGaugeGeometry.computeOvertimeGeometry(
+            centerX = 100f,
+            centerY = 100f,
+            diameter = 16f,
+            strokeWidth = 24f,
+            outlineWidth = 3f,
+            overtimeProgress = 0.01f
+        )
+
+        assertThat(geometry.capSweep * 2f).isGreaterThan(geometry.sweep)
+        assertThat(geometry.drawSweep).isEqualTo(0f)
+    }
 }

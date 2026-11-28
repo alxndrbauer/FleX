@@ -10,6 +10,7 @@ import com.flex.domain.model.WorkTimeRule
 import com.flex.domain.model.getRuleForDate
 import com.flex.domain.model.getRuleForMonth
 import com.flex.domain.repository.SettingsRepository
+import com.flex.support.fixedClock
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -51,9 +52,10 @@ class WorkTimeRulesBehaviorSpec : BehaviorSpec({
         }
 
         val repository: SettingsRepository = SettingsRepositoryImpl(
-            settingsDao,
-            quotaRuleDao,
-            workTimeRuleDao
+            settingsDao = settingsDao,
+            quotaRuleDao = quotaRuleDao,
+            workTimeRuleDao = workTimeRuleDao,
+            clock = fixedClock()
         )
 
         // Regel 1: 5-Tage-Woche ab Jan 2025 mit 426 Min / Tag (7h 06m)

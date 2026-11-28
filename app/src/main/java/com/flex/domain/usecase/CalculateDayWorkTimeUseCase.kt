@@ -95,8 +95,12 @@ class CalculateDayWorkTimeUseCase @Inject constructor() {
                 }
             }
 
-            val officeNet = dayOfficeGross * dayResult.netMinutes / totalGross
-            val homeOfficeNet = dayHomeOfficeGross * dayResult.netMinutes / totalGross
+            val (officeNet, homeOfficeNet) = roundedLocationSplit(
+                dayOfficeGross = dayOfficeGross,
+                dayHomeOfficeGross = dayHomeOfficeGross,
+                netMinutes = dayResult.netMinutes,
+                totalGross = totalGross
+            )
             return LocationMinutesSplit(
                 officeNetMinutes = officeNet,
                 homeOfficeNetMinutes = homeOfficeNet,
@@ -105,6 +109,22 @@ class CalculateDayWorkTimeUseCase @Inject constructor() {
                 totalNetMinutes = dayResult.netMinutes,
                 totalGrossMinutes = totalGross
             )
+        }
+
+        private fun roundedLocationSplit(
+            dayOfficeGross: Long,
+            dayHomeOfficeGross: Long,
+            netMinutes: Long,
+            totalGross: Long
+        ): Pair<Long, Long> = when {
+            dayOfficeGross == 0L && dayHomeOfficeGross == 0L -> 0L to 0L
+            dayOfficeGross == 0L -> 0L to netMinutes
+            dayHomeOfficeGross == 0L -> netMinutes to 0L
+            else -> {
+                val roundedOffice = ((dayOfficeGross * netMinutes + totalGross / 2) / totalGross)
+                    .coerceIn(0L, netMinutes)
+                roundedOffice to (netMinutes - roundedOffice)
+            }
         }
     }
 

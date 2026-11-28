@@ -1,5 +1,6 @@
 package com.flex.bdd.feature.widget
 
+import com.flex.data.local.PausePreferences
 import com.flex.domain.model.DayType
 import com.flex.domain.model.FlextimeBalance
 import com.flex.domain.model.ProjectedEndTime
@@ -22,6 +23,9 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -242,6 +246,7 @@ class FlexWidgetBehaviorSpec : BehaviorSpec({
         every { settingsRepository.getWorkTimeRules() } returns flowOf(emptyList())
         every { settingsRepository.getWorkTimeRuleForDate(any(), any()) } returns null
         every { workDayRepository.getWorkDaysForYear(any()) } returns flowOf(emptyList())
+        every { pausePreferences.clearIfStale() } returns false
         every { pausePreferences.isPaused } returns true
 
         val dataProvider = FlexWidgetDataProvider(
@@ -551,6 +556,121 @@ class FlexWidgetBehaviorSpec : BehaviorSpec({
                 progress shouldBe 0f
                 textWide shouldBe "02:30 Std. (kein Soll)"
                 textNarrow shouldBe "02:30 Std."
+            }
+        }
+    }
+
+    Given("eine veraltete Pause vom Vortag in PausePreferences (#13b)") {
+        When("getWidgetState aufgerufen wird") {
+            val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+            val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+            val calculateDayWorkTime = mockk<CalculateDayWorkTimeUseCase>()
+            val calculateFlextime = mockk<CalculateFlextimeUseCase>()
+            val pausePreferences = mockk<PausePreferences>()
+            var cleared = false
+
+            every { settingsRepository.getSettings() } returns flowOf(defaultSettings)
+            every { settingsRepository.getWorkTimeRules() } returns flowOf(listOf(allDaysRule))
+            every { settingsRepository.getWorkTimeRuleForDate(any(), any()) } returns allDaysRule
+            every { workDayRepository.getWorkDaysForYear(any()) } returns flowOf(emptyList())
+            every { workDayRepository.getWorkDay(TestDates.FRIDAY) } returns flowOf(null)
+            every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance(
+                totalMinutes = 0,
+                targetMinutes = 480
+            )
+            every { pausePreferences.clearIfStale() } answers {
+                cleared = true
+                true
+            }
+            every { pausePreferences.isPaused } answers { !cleared }
+
+            val dataProvider = FlexWidgetDataProvider(
+                workDayRepository = workDayRepository,
+                settingsRepository = settingsRepository,
+                calculateDayWorkTime = calculateDayWorkTime,
+                calculateFlextime = calculateFlextime,
+                pausePreferences = pausePreferences,
+                clock = fixedClock(date = TestDates.FRIDAY)
+            )
+
+            val state = dataProvider.getWidgetState()
+
+            Then("wird clearIfStale aufgerufen und isPaused auf false zurückgesetzt") {
+                verify(atLeast = 1) { pausePreferences.clearIfStale() }
+                state.isPaused shouldBe false
+            }
+        }
+
+        When("getWidgetStateFlow abonniert wird während _isPausedFlow noch true vom Vortag hält") {
+            val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+            val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+            val calculateDayWorkTime = mockk<CalculateDayWorkTimeUseCase>()
+            val calculateFlextime = mockk<CalculateFlextimeUseCase>()
+            val pausePreferences = mockk<PausePreferences>()
+            val staleFlow = MutableStateFlow(true)
+
+            every { settingsRepository.getSettings() } returns flowOf(defaultSettings)
+            every { settingsRepository.getWorkTimeRules() } returns flowOf(listOf(allDaysRule))
+            every { settingsRepository.getWorkTimeRuleForDate(any(), any()) } returns allDaysRule
+            every { workDayRepository.getWorkDaysForYear(any()) } returns flowOf(emptyList())
+            every { workDayRepository.getWorkDay(TestDates.FRIDAY) } returns flowOf(null)
+            every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance(
+                totalMinutes = 0,
+                targetMinutes = 480
+            )
+            every { pausePreferences.isPausedFlow } returns staleFlow
+            every { pausePreferences.clearIfStale() } answers {
+                staleFlow.value = false
+                true
+            }
+            every { pausePreferences.isPaused } answers { staleFlow.value }
+
+            val dataProvider = FlexWidgetDataProvider(
+                workDayRepository = workDayRepository,
+                settingsRepository = settingsRepository,
+                calculateDayWorkTime = calculateDayWorkTime,
+                calculateFlextime = calculateFlextime,
+                pausePreferences = pausePreferences,
+                clock = fixedClock(date = TestDates.FRIDAY)
+            )
+
+            val state = dataProvider.getWidgetStateFlow().first()
+
+            Then("wird clearIfStale beim Flow-Aufbau aufgerufen und isPaused ist false") {
+                verify(atLeast = 1) { pausePreferences.clearIfStale() }
+                state.isPaused shouldBe false
+            }
+        }
+    }
+
+    Given("heute ist ein gesetzlicher Feiertag auf einem Werktag (Tag der Arbeit, 01.05.2026)") {
+        val holidayDate = LocalDate.of(2026, 5, 1)
+        val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+        val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+        val realDayWorkTime = CalculateDayWorkTimeUseCase()
+        val realFlextime = CalculateFlextimeUseCase(realDayWorkTime)
+
+        every { settingsRepository.getSettings() } returns flowOf(defaultSettings)
+        every { settingsRepository.getWorkTimeRules() } returns flowOf(listOf(allDaysRule))
+        every { settingsRepository.getWorkTimeRuleForDate(any(), any()) } returns allDaysRule
+        every { workDayRepository.getWorkDaysForYear(2026) } returns flowOf(emptyList())
+        every { workDayRepository.getWorkDay(holidayDate) } returns flowOf(null)
+
+        val dataProvider = FlexWidgetDataProvider(
+            workDayRepository = workDayRepository,
+            settingsRepository = settingsRepository,
+            calculateDayWorkTime = realDayWorkTime,
+            calculateFlextime = realFlextime,
+            clock = fixedClock(date = holidayDate, time = LocalTime.of(10, 0))
+        )
+
+        When("der FlexWidgetDataProvider den Widget-State am Feiertag berechnet") {
+            val state = dataProvider.getWidgetState()
+
+            Then("beträgt targetMinutesToday 0, isHoliday ist true und der Gleitzeitsaldo bleibt 60m") {
+                state.isHoliday shouldBe true
+                state.targetMinutesToday shouldBe 0L
+                state.flextimeBalanceMinutes shouldBe 60L
             }
         }
     }

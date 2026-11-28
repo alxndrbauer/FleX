@@ -44,10 +44,11 @@ class WorkTimerNotificationFormatTest {
 
         @Test
         fun formatFlexDelta_formatsCorrectly() {
+            assertThat(WorkTimerService.formatFlexDelta(0)).isEqualTo("+0min")
             assertThat(WorkTimerService.formatFlexDelta(15)).isEqualTo("+15min")
             assertThat(WorkTimerService.formatFlexDelta(75)).isEqualTo("+1h 15min")
-            assertThat(WorkTimerService.formatFlexDelta(-15)).isEqualTo("−15min")
-            assertThat(WorkTimerService.formatFlexDelta(-75)).isEqualTo("−1h 15min")
+            assertThat(WorkTimerService.formatFlexDelta(-15)).isEqualTo("-15min")
+            assertThat(WorkTimerService.formatFlexDelta(-75)).isEqualTo("-1h 15min")
         }
     }
 

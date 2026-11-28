@@ -1,6 +1,5 @@
 package com.flex.domain.usecase
 
-import com.flex.domain.model.DEFAULT_WORK_DAYS
 import com.flex.domain.model.DayType
 import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.Settings
@@ -8,7 +7,8 @@ import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.model.WorkTimeRule
 import com.flex.domain.model.YearClosing
-import com.flex.domain.model.getRuleForDate
+import com.flex.domain.model.effectiveDailyTarget
+import com.flex.domain.model.effectiveWorkDays
 import java.time.Duration
 import java.time.LocalDate
 import java.time.YearMonth
@@ -85,10 +85,8 @@ class BuildYearOverviewUseCase @Inject constructor(
             val holidayName = holidays[d]
             val netMin = if (wd != null) netMinutesFor(wd) else 0L
 
-            val rule = workTimeRules.getRuleForDate(d)
-            val activeWorkDays = rule?.workDays ?: DEFAULT_WORK_DAYS
-            val isScheduledWorkDay = d.dayOfWeek in activeWorkDays
-            val dailyTarget = rule?.dailyWorkMinutes ?: settings.dailyWorkMinutes
+            val isScheduledWorkDay = d.dayOfWeek in workTimeRules.effectiveWorkDays(d)
+            val dailyTarget = workTimeRules.effectiveDailyTarget(d, settings)
 
             entries[d] = YearHeatmapDay(
                 date = d,
@@ -97,7 +95,7 @@ class BuildYearOverviewUseCase @Inject constructor(
                 holidayName = holidayName,
                 netMinutes = netMin,
                 location = wd?.location ?: WorkLocation.HOME_OFFICE,
-                isPlanned = wd?.isPlanned ?: false,
+                isPlanned = false,
                 isScheduledWorkDay = isScheduledWorkDay,
                 dailyTargetMinutes = dailyTarget
             )
@@ -163,9 +161,9 @@ class BuildYearOverviewUseCase @Inject constructor(
                 if (day.location == WorkLocation.OFFICE) officeDays++ else hoDays++
             } else {
                 val offMin = blocks.filter { it.location == WorkLocation.OFFICE }
-                    .sumOf { Duration.between(it.startTime, it.endTime!!).toMinutes() }
+                    .sumOf { Duration.between(it.startTime, it.endTime!!).toMinutes().coerceAtLeast(0) }
                 val hoMin = blocks.filter { it.location == WorkLocation.HOME_OFFICE }
-                    .sumOf { Duration.between(it.startTime, it.endTime!!).toMinutes() }
+                    .sumOf { Duration.between(it.startTime, it.endTime!!).toMinutes().coerceAtLeast(0) }
                 if (offMin >= hoMin) officeDays++ else hoDays++
             }
         }

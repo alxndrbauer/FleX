@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.flex.domain.model.TimeSeriesPoint
+import com.flex.ui.format.TimeFormatters
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
@@ -63,14 +64,7 @@ fun TimeSeriesLineChart(
         return
     }
 
-    val isDaily = data.map { YearMonth.from(it.date) }.toSet().size == 1
-    val xLabels = remember(data, isDaily) {
-        if (isDaily) {
-            data.map { it.date.dayOfMonth.toString() }
-        } else {
-            data.map { it.date.month.getDisplayName(TextStyle.SHORT, Locale.GERMAN) }
-        }
-    }
+    val (isDaily, xLabels) = remember(data) { computeTimeSeriesXAxisLabels(data) }
 
     val bottomFormatter = remember(xLabels) {
         CartesianValueFormatter { _, x, _ ->
@@ -124,4 +118,22 @@ fun TimeSeriesLineChart(
                 .height(chartHeight)
         )
     }
+}
+
+internal data class TimeSeriesXAxis(
+    val isDaily: Boolean,
+    val labels: List<String>
+)
+
+internal fun computeTimeSeriesXAxisLabels(data: List<TimeSeriesPoint>): TimeSeriesXAxis {
+    if (data.isEmpty()) return TimeSeriesXAxis(isDaily = false, labels = emptyList())
+    val byMonth = data.groupBy { YearMonth.from(it.date) }
+    val isDaily = byMonth.any { it.value.size > 1 } || data.any { it.date.dayOfMonth != 1 }
+    val isMultiMonthDaily = isDaily && byMonth.size > 1
+    val labels = when {
+        isMultiMonthDaily -> data.map { it.date.format(TimeFormatters.DATE_DD_MM) }
+        isDaily -> data.map { it.date.dayOfMonth.toString() }
+        else -> data.map { it.date.month.getDisplayName(TextStyle.SHORT, Locale.GERMAN) }
+    }
+    return TimeSeriesXAxis(isDaily = isDaily, labels = labels)
 }

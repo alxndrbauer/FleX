@@ -12,6 +12,7 @@ import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.SettingsRepository
+import com.flex.support.fixedClock
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
@@ -45,9 +46,10 @@ class SettingsPersistenceBehaviorSpec : BehaviorSpec({
         }
 
         val repository: SettingsRepository = SettingsRepositoryImpl(
-            settingsDao,
-            quotaRuleDao,
-            workTimeRuleDao
+            settingsDao = settingsDao,
+            quotaRuleDao = quotaRuleDao,
+            workTimeRuleDao = workTimeRuleDao,
+            clock = fixedClock()
         )
 
         When("noch keine Einstellungen in der Datenbank existieren") {

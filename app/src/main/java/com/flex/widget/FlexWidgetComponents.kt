@@ -61,6 +61,12 @@ internal fun resolveWidgetStatusPill(state: WidgetState): WidgetStatusPillData =
         bg = GlanceTheme.colors.tertiaryContainer,
         color = GlanceTheme.colors.onTertiaryContainer
     )
+    state.isHoliday -> WidgetStatusPillData(
+        label = "Feiertag",
+        iconRes = R.drawable.ic_widget_dot,
+        bg = GlanceTheme.colors.surfaceVariant,
+        color = GlanceTheme.colors.onSurfaceVariant
+    )
     else -> WidgetStatusPillData(
         label = "Ausgestempelt",
         iconRes = R.drawable.ic_widget_dot,

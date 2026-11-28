@@ -26,12 +26,15 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import io.kotest.assertions.nondeterministic.eventually
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
 import java.io.ByteArrayOutputStream
 
@@ -304,6 +307,149 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
 
             Then("enthält der UI-State die aktualisierte maximale Anzahl") {
                 viewModel.uiState.value.maxLocalBackups shouldBe 10
+            }
+        }
+    }
+
+    Given("SAF-Fehlerbehandlung und Dispatcher-Isolation im BackupViewModel") {
+        When("runAutoBackupNow() ausgeführt wird") {
+            Then("wird DocumentFile.fromTreeUri ausschließlich auf dem ioDispatcher aufgerufen") {
+                val (context, backupRepository, backupPreferences) = setupMocks()
+                var onIoDispatcher = false
+                val trackingIoDispatcher = object : CoroutineDispatcher() {
+                    override fun dispatch(context: CoroutineContext, block: Runnable) {
+                        onIoDispatcher = true
+                        try {
+                            block.run()
+                        } finally {
+                            onIoDispatcher = false
+                        }
+                    }
+                }
+                val mockUri = mockk<Uri>(relaxed = true)
+                every { Uri.parse(any()) } returns mockUri
+                val mockCreatedFile = mockk<DocumentFile>(relaxed = true)
+                val fileUri = mockk<Uri>(relaxed = true)
+                every { mockCreatedFile.uri } returns fileUri
+                val mockDocDir = mockk<DocumentFile>(relaxed = true)
+                every { mockDocDir.listFiles() } returns emptyArray()
+                every { mockDocDir.createFile("application/json", any()) } returns mockCreatedFile
+                every { context.contentResolver.openOutputStream(fileUri) } returns ByteArrayOutputStream()
+                coEvery { backupRepository.createBackupJson() } returns "{}"
+                every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
+                every { backupPreferences.maxLocalBackups } returns 5
+
+                val fromTreeUriIoStates = mutableListOf<Boolean>()
+                every { DocumentFile.fromTreeUri(context, any()) } answers {
+                    fromTreeUriIoStates += onIoDispatcher
+                    mockDocDir
+                }
+
+                val viewModel = BackupViewModel(
+                    context, backupRepository, backupPreferences,
+                    fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), trackingIoDispatcher
+                )
+                fromTreeUriIoStates.clear()
+
+                viewModel.runAutoBackupNow()
+
+                fromTreeUriIoStates.isNotEmpty().shouldBeTrue()
+                fromTreeUriIoStates.all { it }.shouldBeTrue()
+            }
+        }
+
+        When("openOutputStream bei runAutoBackupNow() null zurückgibt") {
+            Then("wird die leere Datei gelöscht, Timestamp & Backups bleiben erhalten und Fehler gemeldet") {
+                val (context, backupRepository, backupPreferences) = setupMocks()
+                val mockUri = mockk<Uri>(relaxed = true)
+                every { Uri.parse(any()) } returns mockUri
+                val mockCreatedFile = mockk<DocumentFile>(relaxed = true)
+                val fileUri = mockk<Uri>(relaxed = true)
+                every { mockCreatedFile.uri } returns fileUri
+                val existingBackup = mockk<DocumentFile>(relaxed = true)
+                every { existingBackup.name } returns "flex_backup_20261001_010000.json"
+                every { existingBackup.lastModified() } returns 1000L
+                val mockDocDir = mockk<DocumentFile>(relaxed = true)
+                every { mockDocDir.createFile("application/json", any()) } returns mockCreatedFile
+                every { mockDocDir.listFiles() } returns arrayOf(existingBackup)
+                every { DocumentFile.fromTreeUri(context, any()) } returns mockDocDir
+                every { context.contentResolver.openOutputStream(fileUri) } returns null
+                coEvery { backupRepository.createBackupJson() } returns "{}"
+                every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
+                every { backupPreferences.maxLocalBackups } returns 0
+
+                val viewModel = BackupViewModel(
+                    context, backupRepository, backupPreferences,
+                    fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher
+                )
+                viewModel.runAutoBackupNow()
+
+                verify { mockCreatedFile.delete() }
+                verify(exactly = 0) { backupPreferences.lastBackupTimestamp = any() }
+                verify(exactly = 0) { existingBackup.delete() }
+                viewModel.uiState.value.isLoading.shouldBeFalse()
+                viewModel.uiState.value.message.orEmpty().contains("Backup fehlgeschlagen").shouldBeTrue()
+            }
+        }
+
+        When("DocumentFile.fromTreeUri bei runAutoBackupNow() null zurückgibt") {
+            Then("wird isLoading beendet und eine Fehlermeldung gesetzt") {
+                val (context, backupRepository, backupPreferences) = setupMocks()
+                val mockUri = mockk<Uri>(relaxed = true)
+                every { Uri.parse(any()) } returns mockUri
+                every { DocumentFile.fromTreeUri(context, any()) } returns null
+                every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
+
+                val viewModel = BackupViewModel(
+                    context, backupRepository, backupPreferences,
+                    fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher
+                )
+                viewModel.runAutoBackupNow()
+
+                viewModel.uiState.value.isLoading.shouldBeFalse()
+                viewModel.uiState.value.message.orEmpty().startsWith("Backup fehlgeschlagen").shouldBeTrue()
+            }
+        }
+
+        When("listFiles in refreshStateInternal eine SecurityException wirft") {
+            Then("stürzt das ViewModel nicht ab und lädt die übrigen Einstellungen") {
+                val (context, backupRepository, backupPreferences) = setupMocks()
+                val mockUri = mockk<Uri>(relaxed = true)
+                every { mockUri.lastPathSegment } returns "Backups"
+                every { Uri.parse(any()) } returns mockUri
+                val mockDocDir = mockk<DocumentFile>(relaxed = true)
+                every { mockDocDir.listFiles() } throws SecurityException("revoked")
+                every { DocumentFile.fromTreeUri(context, any()) } returns mockDocDir
+                every { backupPreferences.autoBackupDirectoryUri } returns "content://backups/dir"
+                every { backupPreferences.isAutoBackupEnabled } returns true
+
+                val viewModel = BackupViewModel(
+                    context, backupRepository, backupPreferences,
+                    fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher
+                )
+
+                viewModel.uiState.value.localBackupCount shouldBe 0
+                viewModel.uiState.value.isAutoBackupEnabled.shouldBeTrue()
+            }
+        }
+
+        When("takePersistableUriPermission in selectBackupDirectory eine SecurityException wirft") {
+            Then("stürzt das ViewModel nicht ab, speichert keine URI und zeigt eine Fehlermeldung") {
+                val (context, backupRepository, backupPreferences) = setupMocks()
+                every { backupPreferences.autoBackupDirectoryUri } returns null
+                every {
+                    context.contentResolver.takePersistableUriPermission(any(), any())
+                } throws SecurityException("denied")
+
+                val viewModel = BackupViewModel(
+                    context, backupRepository, backupPreferences,
+                    fixedClock(TestDates.MONDAY, LocalTime.of(12, 0)), testDispatcher
+                )
+                val newUri = mockk<Uri>(relaxed = true)
+                viewModel.selectBackupDirectory(newUri)
+
+                verify(exactly = 0) { backupPreferences.autoBackupDirectoryUri = any() }
+                viewModel.uiState.value.message.shouldNotBeNull()
             }
         }
     }

@@ -6,6 +6,7 @@ import com.flex.data.local.entity.HolidayCacheEntity
 import com.flex.domain.model.FederalState
 import com.flex.domain.model.PublicHolidays
 import com.flex.domain.repository.HolidayRepository
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -24,7 +25,13 @@ class HolidayRepositoryImpl @Inject constructor(
         memoryCache[key]?.let { return it }
 
         // 1. Try API → on success persist to Room + memory cache
-        val apiResult = runCatching { apiService.fetchHolidays(year, federalState) }.getOrNull()
+        val apiResult = try {
+            apiService.fetchHolidays(year, federalState)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
         if (apiResult != null) {
             val withCultural = apiResult + culturalDays(year)
             persistToRoom(year, federalState, withCultural)
@@ -50,7 +57,6 @@ class HolidayRepositoryImpl @Inject constructor(
         federalState: FederalState,
         holidays: Map<LocalDate, String>
     ) {
-        holidayCacheDao.deleteForYearAndState(year, federalState.code)
         val entities = holidays.map { (date, name) ->
             HolidayCacheEntity(
                 id = "${date}_${federalState.code}",
@@ -60,7 +66,7 @@ class HolidayRepositoryImpl @Inject constructor(
                 year = year
             )
         }
-        holidayCacheDao.insertAll(entities)
+        holidayCacheDao.replaceForYearAndState(year, federalState.code, entities)
     }
 
     private suspend fun loadFromRoom(year: Int, federalState: FederalState): Map<LocalDate, String> {

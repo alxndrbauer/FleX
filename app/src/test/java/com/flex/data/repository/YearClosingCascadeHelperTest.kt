@@ -8,7 +8,7 @@ import com.flex.domain.model.YearClosing
 import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
-import kotlinx.coroutines.flow.flowOf
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -45,7 +45,7 @@ class YearClosingCascadeHelperTest : BaseUnitTest() {
 
     @Test
     fun `cascadeIfNeeded does nothing when affectedYear is at or after settingsYear`() = runTest {
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(Settings(settingsYear = 2026)))
+        whenever(settingsRepository.getSettingsSync()).thenReturn(Settings(settingsYear = 2026))
 
         helper.cascadeIfNeeded(2026)
 
@@ -74,16 +74,31 @@ class YearClosingCascadeHelperTest : BaseUnitTest() {
             endOvertimeMinutes = 0,
             usedVacationDays = 0
         )
-        whenever(settingsRepository.getSettings()).thenReturn(flowOf(settings))
-        whenever(settingsRepository.getYearClosings()).thenReturn(flowOf(listOf(closing2025)))
-        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(emptyList()))
+        whenever(settingsRepository.getSettingsSync()).thenReturn(settings)
+        whenever(settingsRepository.getYearClosingsSync()).thenReturn(listOf(closing2025))
+        whenever(settingsRepository.getWorkTimeRulesSync()).thenReturn(emptyList())
         whenever(workDayDao.getWorkDaysBetweenSync("2025-01-01", "2025-12-31")).thenReturn(emptyList())
 
         helper.cascadeIfNeeded(2025)
 
         val closingCaptor = argumentCaptor<YearClosing>()
         verify(settingsRepository).saveYearClosing(closingCaptor.capture())
+        assertThat(closingCaptor.firstValue).isEqualTo(
+            closing2025.copy(
+                endFlextimeMinutes = 60,
+                endOvertimeMinutes = 30,
+                usedVacationDays = 0
+            )
+        )
+
         val settingsCaptor = argumentCaptor<Settings>()
         verify(settingsRepository).saveSettings(settingsCaptor.capture())
+        assertThat(settingsCaptor.firstValue).isEqualTo(
+            settings.copy(
+                initialFlextimeMinutes = 60,
+                initialOvertimeMinutes = 30,
+                carryOverVacationDays = 32
+            )
+        )
     }
 }

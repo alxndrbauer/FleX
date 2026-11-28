@@ -58,7 +58,7 @@ class QuickActionsActionHandler @Inject constructor(
             if (state.currentLocation != targetLocation) {
                 workSessionCoordinator.switchLocation(targetLocation)
             }
-        } else {
+        } else if (!state.isHoliday) {
             workSessionCoordinator.clockIn(targetLocation)
         }
     }
@@ -122,6 +122,8 @@ fun QuickActionsSheetContent(
         } else {
             val isRunning = state.isClockRunning
             val isPaused = state.isPaused
+            val isHolidayBlocked = !isRunning && !isPaused && state.isHoliday
+            val canClockIn = isRunning || !state.isHoliday
             val isOffice = isRunning && state.currentLocation == WorkLocation.OFFICE
             val isHome = isRunning && state.currentLocation == WorkLocation.HOME_OFFICE
 
@@ -150,13 +152,22 @@ fun QuickActionsSheetContent(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
+                    if (isHolidayBlocked) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Feiertag — Stempeln nicht möglich",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     DialogActionItem(
                         iconRes = R.drawable.ic_widget_office,
                         title = if (isHome) "Zu Büro wechseln" else "Büro",
                         isActive = isOffice,
-                        isEnabled = true,
+                        isEnabled = canClockIn,
                         onClick = { onLocationClick(WorkLocation.OFFICE) }
                     )
 
@@ -166,7 +177,7 @@ fun QuickActionsSheetContent(
                         iconRes = R.drawable.ic_widget_home,
                         title = if (isOffice) "Zu Home-Office wechseln" else "Home-Office",
                         isActive = isHome,
-                        isEnabled = true,
+                        isEnabled = canClockIn,
                         onClick = { onLocationClick(WorkLocation.HOME_OFFICE) }
                     )
 

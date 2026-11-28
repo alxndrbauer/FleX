@@ -37,35 +37,46 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+private const val DEFAULT_MAX_HOURS = 744
+private const val HOURS_PER_DAY = 24
+private const val MINUTES_PER_HOUR = 60
+private const val MAX_MINUTE_FIELD = 59
+private const val STEP_MINUTES = 15
+
 @Composable
 fun WorkTimeDialog(
     title: String,
     initialHours: Int,
     initialMinutes: Int,
     onDismiss: () -> Unit,
-    onSave: (Int, Int) -> Unit
+    onSave: (Int, Int) -> Unit,
+    maxHours: Int = DEFAULT_MAX_HOURS
 ) {
-    var hours by remember { mutableStateOf(initialHours.toString()) }
-    var minutes by remember { mutableStateOf(initialMinutes.toString()) }
+    var hours by remember(initialHours) { mutableStateOf(initialHours.toString()) }
+    var minutes by remember(initialMinutes) { mutableStateOf(initialMinutes.toString()) }
     val haptic = LocalHapticFeedback.current
 
+    val maxMinutes = maxHours * MINUTES_PER_HOUR
     val parsedHours = hours.toIntOrNull() ?: 0
     val parsedMinutes = minutes.toIntOrNull() ?: 0
-    val totalMinutes = (parsedHours * 60 + parsedMinutes).coerceAtLeast(0)
+    val totalMinutes = (parsedHours * MINUTES_PER_HOUR + parsedMinutes).coerceAtLeast(0)
 
-    val isHoursValid = hours.isNotBlank() && (hours.toIntOrNull() != null) && (hours.toIntOrNull() ?: -1) in 0..744
-    val isMinutesValid = minutes.isNotBlank() && (minutes.toIntOrNull() != null) && (minutes.toIntOrNull() ?: -1) in 0..59
-    val isValid = isHoursValid && isMinutesValid
+    val rawHours = hours.toIntOrNull()
+    val rawMinutes = minutes.toIntOrNull()
+    val isHoursValid = hours.isNotBlank() && rawHours != null && rawHours in 0..maxHours
+    val isMinutesValid = minutes.isNotBlank() && rawMinutes != null && rawMinutes in 0..MAX_MINUTE_FIELD &&
+        (rawHours == null || rawHours * MINUTES_PER_HOUR + rawMinutes <= maxMinutes)
+    val isValid = isValidWorkTime(hours, minutes, maxHours)
 
     fun adjustMinutes(delta: Int) {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        val cur = ((hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)) + delta
-        val safe = cur.coerceAtLeast(0)
-        hours = (safe / 60).toString()
-        minutes = (safe % 60).toString()
+        val cur = (hours.toIntOrNull() ?: 0) * MINUTES_PER_HOUR + (minutes.toIntOrNull() ?: 0)
+        val safe = clampWorkTimeMinutes(cur + delta, maxHours)
+        hours = (safe / MINUTES_PER_HOUR).toString()
+        minutes = (safe % MINUTES_PER_HOUR).toString()
     }
 
-    val quickOptions = if (initialHours >= 20) {
+    val quickOptions = if (maxHours > HOURS_PER_DAY) {
         listOf(-60 to "-1h", -15 to "-15m", 15 to "+15m", 60 to "+1h")
     } else {
         listOf(-30 to "-30m", -15 to "-15m", 15 to "+15m", 30 to "+30m")
@@ -137,7 +148,7 @@ fun WorkTimeDialog(
                         singleLine = true,
                         isError = !isHoursValid,
                         supportingText = if (!isHoursValid) {
-                            { Text("0–744 Std.") }
+                            { Text("0–$maxHours Std.") }
                         } else null,
                         trailingIcon = {
                             Row(
@@ -148,7 +159,8 @@ fun WorkTimeDialog(
                                 DialogStepperButton(
                                     icon = Icons.Default.Remove,
                                     contentDescription = "Stunde abziehen",
-                                    enabled = parsedHours > 0,
+                                    enabled = parsedHours > 0 &&
+                                        ((parsedHours - 1) * MINUTES_PER_HOUR + parsedMinutes) >= 1,
                                     onClick = {
                                         hours = (parsedHours - 1).coerceAtLeast(0).toString()
                                     }
@@ -156,9 +168,15 @@ fun WorkTimeDialog(
                                 DialogStepperButton(
                                     icon = Icons.Default.Add,
                                     contentDescription = "Stunde hinzufügen",
-                                    enabled = parsedHours < 744,
+                                    enabled = parsedHours < maxHours,
                                     onClick = {
-                                        hours = (parsedHours + 1).toString()
+                                        val nextHours = parsedHours + 1
+                                        if (nextHours * MINUTES_PER_HOUR + parsedMinutes > maxMinutes) {
+                                            hours = maxHours.toString()
+                                            minutes = "0"
+                                        } else {
+                                            hours = nextHours.toString()
+                                        }
                                     }
                                 )
                             }
@@ -184,17 +202,17 @@ fun WorkTimeDialog(
                                 DialogStepperButton(
                                     icon = Icons.Default.Remove,
                                     contentDescription = "15 Minuten abziehen",
-                                    enabled = parsedMinutes >= 15 || parsedHours > 0,
+                                    enabled = totalMinutes > 1,
                                     onClick = {
-                                        adjustMinutes(-15)
+                                        adjustMinutes(-STEP_MINUTES)
                                     }
                                 )
                                 DialogStepperButton(
                                     icon = Icons.Default.Add,
                                     contentDescription = "15 Minuten hinzufügen",
-                                    enabled = totalMinutes < 744 * 60,
+                                    enabled = totalMinutes < maxMinutes,
                                     onClick = {
-                                        adjustMinutes(15)
+                                        adjustMinutes(STEP_MINUTES)
                                     }
                                 )
                             }
@@ -214,7 +232,7 @@ fun WorkTimeDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         quickOptions.forEach { (delta, label) ->
-                            val canApply = totalMinutes + delta >= 0
+                            val canApply = (totalMinutes + delta) in 1..maxMinutes
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (canApply) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
@@ -260,3 +278,19 @@ fun WorkTimeDialog(
         }
     )
 }
+
+internal fun isValidWorkTime(
+    hoursText: String,
+    minutesText: String,
+    maxHours: Int = DEFAULT_MAX_HOURS
+): Boolean {
+    val h = hoursText.toIntOrNull()?.takeIf { it in 0..maxHours }
+    val m = minutesText.toIntOrNull()?.takeIf { it in 0..MAX_MINUTE_FIELD }
+    val total = if (h != null && m != null) h * MINUTES_PER_HOUR + m else 0
+    return total in 1..(maxHours * MINUTES_PER_HOUR)
+}
+
+internal fun clampWorkTimeMinutes(
+    totalMinutes: Int,
+    maxHours: Int = DEFAULT_MAX_HOURS
+): Int = totalMinutes.coerceIn(1, maxHours * MINUTES_PER_HOUR)

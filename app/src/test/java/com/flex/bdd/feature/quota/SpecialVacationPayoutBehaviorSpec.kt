@@ -12,6 +12,7 @@ import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
+import com.flex.support.fixedClock
 import com.flex.ui.dashboard.DashboardViewModel
 import com.flex.ui.dashboard.VacationInfo
 import com.flex.ui.yearchange.YearChangeViewModel
@@ -220,7 +221,8 @@ class SpecialVacationPayoutBehaviorSpec : BehaviorSpec({
             workDayRepository,
             settingsRepository,
             getSettings,
-            calculateFlextime
+            calculateFlextime,
+            fixedClock()
         )
 
         When("der Jahreswechsel für das neue Jahr durchgeführt wird") {

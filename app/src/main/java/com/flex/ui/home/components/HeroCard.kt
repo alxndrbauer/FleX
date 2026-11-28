@@ -99,6 +99,7 @@ internal fun HeroCard(
     val netTimeText = if (hours > 0) "${hours}h ${mins}m" else "${mins}min"
 
     val dailyGoalReached = state.dailyTargetMinutes > 0 && state.dayWorkTime.netMinutes >= state.dailyTargetMinutes
+    val holidayName = PublicHolidays.getHolidayName(state.selectedDate)
 
     val nonWorkSaveTypes = setOf(
         DayType.VACATION, DayType.SPECIAL_VACATION,
@@ -116,23 +117,8 @@ internal fun HeroCard(
         ui.type to Triple(ui.pickerLabel, ui.icon, color)
     }
     val currentDayTypeEntry = dayTypes.find { it.first == state.selectedDayType }
-    val (currentDayTypeLabel, currentDayTypeIcon, currentDayTypeColor) = currentDayTypeEntry?.second
+    val (_, currentDayTypeIcon, currentDayTypeColor) = currentDayTypeEntry?.second
         ?: Triple("Arbeitstag", Icons.Default.Work, MaterialTheme.colorScheme.primary)
-
-    val statusLabel = when {
-        state.isClockRunning -> "Läuft"
-        dailyGoalReached -> "Fertig"
-        state.timeBlocks.isNotEmpty() -> "Pausiert"
-        isSavedNonWork -> currentDayTypeLabel
-        isNonWorkSelected -> currentDayTypeLabel
-        else -> null
-    }
-    val statusColor = when {
-        state.isClockRunning -> MaterialTheme.colorScheme.primary
-        remaining == 0 -> MaterialTheme.colorScheme.secondary
-        isSavedNonWork || isNonWorkSelected -> currentDayTypeColor
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
 
     var showDayTypeSheet by remember { mutableStateOf(false) }
     var sheetSelectedType by remember(state.selectedDayType) { mutableStateOf(state.selectedDayType) }
@@ -142,7 +128,7 @@ internal fun HeroCard(
     val isAfterOct31 = state.selectedDate.isAfter(LocalDate.of(state.selectedDate.year, 10, 31))
     val isSpecialVacationBlocked = isPaidOut || isAfterOct31
 
-    if (showDayTypeSheet) {
+    if (showDayTypeSheet && holidayName == null) {
         AlertDialog(
             onDismissRequest = { showDayTypeSheet = false },
             title = {
@@ -315,8 +301,6 @@ internal fun HeroCard(
                     progress = rawDailyProgress,
                     isClockRunning = state.isClockRunning,
                     dailyGoalReached = dailyGoalReached,
-                    statusLabel = statusLabel,
-                    statusColor = statusColor,
                     projectedEndTime = prognosisText,
                     overtimeMinutes = overtimeMinutes,
                     sizeDp = round(rightColumnHeightDp.value).toInt()
@@ -418,8 +402,6 @@ internal fun HeroCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val holidayName = PublicHolidays.getHolidayName(state.selectedDate)
-
                 // Eintragen / Löschen
                 if (needsSave) {
                     FilledTonalButton(
@@ -508,7 +490,7 @@ internal fun HeroCard(
                         DayType.FLEX_DAY, DayType.SICK_DAY, DayType.OVERTIME_DAY
                     )
                     val locationFixed = state.selectedDayType == DayType.BUSINESS_TRIP
-                    val locationButtonEnabled = !locationNotApplicable && !locationFixed
+                    val locationButtonEnabled = holidayName == null && !locationNotApplicable && !locationFixed
                     val effectiveLocation = if (locationFixed) WorkLocation.OFFICE else state.selectedLocation
                     val isOffice = effectiveLocation == WorkLocation.OFFICE
                     FilledTonalIconButton(
@@ -541,6 +523,7 @@ internal fun HeroCard(
                 // Second small button: Tagestyp button
                 FilledTonalIconButton(
                     onClick = { showDayTypeSheet = true },
+                    enabled = holidayName == null,
                     shape = CircleShape,
                     modifier = Modifier.size(38.dp)
                 ) {

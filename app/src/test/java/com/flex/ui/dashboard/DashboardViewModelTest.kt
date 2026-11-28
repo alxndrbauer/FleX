@@ -18,6 +18,7 @@ import com.flex.support.TestDates
 import com.flex.support.fixedClock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -371,5 +372,77 @@ class DashboardViewModelTest : BaseUnitTest() {
         assertThat(state.vacationInfo.isSpecialPaidOut).isTrue()
         assertThat(state.vacationInfo.canModifySpecialVacationPayout).isFalse()
         assertThat(state.vacationInfo.canPayoutSpecialDays).isFalse()
+    }
+
+    @Test
+    fun `uiState is initialized from clock before flows emit`() = runTest {
+        whenever(getSettings()).thenReturn(MutableSharedFlow())
+        val clock2027 = fixedClock(date = LocalDate.of(2027, 3, 15))
+
+        viewModel = DashboardViewModel(
+            getMonthWorkDays,
+            getSettings,
+            workDayRepository,
+            settingsRepository,
+            calculateQuota,
+            calculateFlextime,
+            clock = clock2027
+        )
+
+        val initial = viewModel.uiState.value
+        assertThat(initial.selectedYear).isEqualTo(2027)
+        assertThat(initial.selectedYearMonth).isEqualTo(YearMonth.of(2027, 3))
+        assertThat(initial.today).isEqualTo(LocalDate.of(2027, 3, 15))
+    }
+
+    @Test
+    fun `calculateForecast receives settings and workTimeRules`() = runTest {
+        val mockMetrics = org.mockito.Mockito.mock(
+            com.flex.domain.usecase.CalculateDashboardMetricsUseCase::class.java
+        )
+        whenever(
+            mockMetrics.calculateForecast(
+                actualQuota = any(),
+                projectedQuota = any(),
+                effectiveQuotaMinDays = any(),
+                monthWorkDays = any(),
+                settings = any(),
+                workTimeRules = any()
+            )
+        ).thenReturn(com.flex.domain.model.DashboardForecast(quotaPacingText = "", isQuotaMet = false))
+        whenever(mockMetrics.calculateUpcomingEvents(any(), any(), any())).thenReturn(emptyList())
+        whenever(mockMetrics.calculateWorkHabits(any())).thenReturn(com.flex.domain.model.WorkHabits())
+        whenever(mockMetrics.calculateAbsenceSummary(any())).thenReturn(com.flex.domain.model.AbsenceSummary())
+        whenever(mockMetrics.calculateCurrentWeekStatus(any(), any(), any(), any())).thenReturn(null)
+        val expectedSettings = Settings(dailyWorkMinutes = 450, settingsYear = 2026)
+        val expectedRule = com.flex.domain.model.WorkTimeRule(
+            id = 1L,
+            validFrom = YearMonth.of(2026, 10),
+            dailyWorkMinutes = 400,
+            monthlyWorkMinutes = 8000
+        )
+        whenever(getSettings()).thenReturn(flowOf(expectedSettings))
+        whenever(settingsRepository.getWorkTimeRules()).thenReturn(flowOf(listOf(expectedRule)))
+
+        viewModel = DashboardViewModel(
+            getMonthWorkDays,
+            getSettings,
+            workDayRepository,
+            settingsRepository,
+            calculateQuota,
+            calculateFlextime,
+            calculateDashboardMetrics = mockMetrics,
+            clock = fixedClock()
+        )
+        advanceUntilIdle()
+
+        verify(mockMetrics).calculateForecast(
+            actualQuota = any(),
+            projectedQuota = any(),
+            effectiveQuotaMinDays = any(),
+            monthWorkDays = any(),
+            settings = org.mockito.kotlin.eq(expectedSettings),
+            workTimeRules = org.mockito.kotlin.eq(listOf(expectedRule))
+        )
     }
 }

@@ -609,6 +609,27 @@ class FlexWidget : GlanceAppWidget() {
                             modifier = GlanceModifier.defaultWeight()
                         )
                     }
+                    state.isHoliday -> {
+                        Box(
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .height(33.dp)
+                                .cornerRadius(11.dp)
+                                .background(GlanceTheme.colors.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isNarrow) "Feiertag" else "Feiertag — Stempeln nicht möglich",
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
                     else -> {
                         // Ausgestempelt
                         val officeParam = ActionParameters.Key<String>(ClockInAction.KEY_LOCATION)

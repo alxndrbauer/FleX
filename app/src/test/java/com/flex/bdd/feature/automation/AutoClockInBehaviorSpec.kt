@@ -199,4 +199,32 @@ class AutoClockInBehaviorSpec : BehaviorSpec({
             }
         }
     }
+
+    Given("ein gesetzlicher Feiertag (z.B. Tag der Arbeit am 01.05.2026)") {
+        val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+        val geofencePreferences = mockk<GeofencePreferences>(relaxed = true)
+        val holiday = LocalDate.of(2026, 5, 1)
+        val autoClockIn = AutoClockInUseCase(
+            workDayRepository = workDayRepository,
+            autoClockStateRepository = geofencePreferences,
+            clock = fixedClock(date = holiday)
+        )
+
+        When("ein Geofence- oder WLAN-Event eintrifft") {
+            val result = autoClockIn()
+
+            Then("wird nicht eingestempelt und null zurückgegeben") {
+                result.shouldBeNull()
+            }
+
+            Then("werden weder WorkDay noch TimeBlock noch Undo-Status gespeichert") {
+                coVerify(exactly = 0) { workDayRepository.getWorkDay(any()) }
+                coVerify(exactly = 0) { workDayRepository.saveWorkDay(any()) }
+                coVerify(exactly = 0) { workDayRepository.saveTimeBlock(any()) }
+                coVerify(exactly = 0) { workDayRepository.deleteTimeBlock(any()) }
+                verify(exactly = 0) { geofencePreferences.lastAutoTimeBlockId = any() }
+                verify(exactly = 0) { geofencePreferences.lastAutoClockInPlannedDaySnapshot = any() }
+            }
+        }
+    }
 })

@@ -7,6 +7,7 @@ import com.flex.data.local.entity.QuotaRuleEntity
 import com.flex.data.repository.SettingsRepositoryImpl
 import com.flex.domain.model.QuotaRule
 import com.flex.domain.repository.SettingsRepository
+import com.flex.support.fixedClock
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -46,9 +47,10 @@ class QuotaRulesBehaviorSpec : BehaviorSpec({
         }
 
         val repository: SettingsRepository = SettingsRepositoryImpl(
-            settingsDao,
-            quotaRuleDao,
-            workTimeRuleDao
+            settingsDao = settingsDao,
+            quotaRuleDao = quotaRuleDao,
+            workTimeRuleDao = workTimeRuleDao,
+            clock = fixedClock()
         )
 
         val initialRule = QuotaRule(

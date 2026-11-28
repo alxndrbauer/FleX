@@ -1,10 +1,13 @@
 package com.flex.ui.format
 
+import com.flex.ui.format.TimeFormatters.toHoursMinutes
+import com.flex.ui.format.TimeFormatters.toSignedHoursMinutes
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import java.util.Locale
 
 class TimeFormattersTest {
 
@@ -48,8 +51,33 @@ class TimeFormattersTest {
 
     @Test
     fun `formatHoursDecimal and formatPercent format one decimal place`() {
-        assertThat(TimeFormatters.formatHoursDecimal(450)).isEqualTo("7.5 h".replace('.', java.text.DecimalFormatSymbols.getInstance().decimalSeparator))
-        assertThat(TimeFormatters.formatPercent(62.5)).isEqualTo("62.5%".replace('.', java.text.DecimalFormatSymbols.getInstance().decimalSeparator))
+        val originalLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            assertThat(TimeFormatters.formatHoursDecimal(450)).isEqualTo("7,5 h")
+            assertThat(TimeFormatters.formatPercent(62.5)).isEqualTo("62,5%")
+        } finally {
+            Locale.setDefault(originalLocale)
+        }
+    }
+
+    @Test
+    fun `toHoursMinutes formats positive, zero, and negative minutes consistently`() {
+        assertThat(0.toHoursMinutes()).isEqualTo("0h")
+        assertThat(45.toHoursMinutes()).isEqualTo("0h 45min")
+        assertThat(468.toHoursMinutes()).isEqualTo("7h 48min")
+        assertThat(480.toHoursMinutes()).isEqualTo("8h")
+        assertThat((-60).toHoursMinutes()).isEqualTo("-1h")
+        assertThat((-90).toHoursMinutes()).isEqualTo("-1h 30min")
+        assertThat((-30).toHoursMinutes()).isEqualTo("-0h 30min")
+    }
+
+    @Test
+    fun `toSignedHoursMinutes formats positive, zero, and negative minutes with explicit sign`() {
+        assertThat(0.toSignedHoursMinutes()).isEqualTo("+0h 0min")
+        assertThat(90.toSignedHoursMinutes()).isEqualTo("+1h 30min")
+        assertThat((-90).toSignedHoursMinutes()).isEqualTo("-1h 30min")
+        assertThat((-30).toSignedHoursMinutes()).isEqualTo("-0h 30min")
     }
 
     @Test

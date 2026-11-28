@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flex.widget.ActionButtonColorRole
 import com.flex.widget.QuickActionType
+import com.flex.widget.QuickActionsActionHandler
 import com.flex.widget.QuickActionsHorizontalTier
 import com.flex.widget.QuickActionsLayoutMode
 import com.flex.widget.StatusChipColorRole
@@ -962,6 +963,54 @@ class FlexQuickActionsWidgetSpec : BehaviorSpec({
                 FlexQuickActionsWidget.resolveTimeFontSize(80.dp) shouldBe 19.sp
                 FlexQuickActionsWidget.resolveStdFontSize(70.dp) shouldBe 12.sp
                 FlexQuickActionsWidget.resolveStdFontSize(80.dp) shouldBe 12.sp
+            }
+        }
+    }
+
+    Given("Feiertagsschutz im Schnellaktionen-Widget (R1-M4)") {
+        val holidayClockedOutState = WidgetState(
+            isClockRunning = false,
+            isPaused = false,
+            currentLocation = WorkLocation.OFFICE,
+            netMinutesToday = 0,
+            targetMinutesToday = 0,
+            flextimeBalanceMinutes = 60,
+            today = LocalDate.of(2026, 5, 1),
+            isHoliday = true
+        )
+
+        When("4 Aktions-Buttons am Feiertag im ausgestempelten Zustand aufgelöst werden") {
+            val buttons = FlexQuickActionsWidget.resolveActionButtons(4, holidayClockedOutState)
+
+            Then("sind alle 4 Buttons deaktiviert (ActionButtonColorRole.DISABLED)") {
+                buttons.all { !it.isEnabled } shouldBe true
+                buttons.all {
+                    FlexQuickActionsWidget.resolveButtonColorRole(it) == ActionButtonColorRole.DISABLED
+                } shouldBe true
+            }
+        }
+
+        When("1x1 Kompakt-Kachel und Pille am Feiertag aufgelöst werden") {
+            val tileSpec = FlexQuickActionsWidget.resolveCompactTileSpec(holidayClockedOutState)
+            val (_, pillLabel) = FlexQuickActionsWidget.resolvePillContent(holidayClockedOutState)
+
+            Then("zeigen beide Feiertag und die Kachel ist DISABLED") {
+                tileSpec.label shouldBe "Feiertag"
+                tileSpec.colorRole shouldBe ActionButtonColorRole.DISABLED
+                pillLabel shouldBe "Feiertag"
+            }
+        }
+
+        When("QuickActionsActionHandler.handleLocationAction am Feiertag ausgestempelt aufgerufen wird") {
+            val coordinator = mockk<com.flex.automation.WorkSessionCoordinator>(relaxed = true)
+            val dataProvider = mockk<FlexWidgetDataProvider>(relaxed = true)
+            val mockContext = mockk<Context>(relaxed = true)
+            val handler = QuickActionsActionHandler(coordinator, dataProvider)
+
+            handler.handleLocationAction(mockContext, holidayClockedOutState, WorkLocation.OFFICE)
+
+            Then("wird clockIn nicht aufgerufen") {
+                coVerify(exactly = 0) { coordinator.clockIn(any()) }
             }
         }
     }

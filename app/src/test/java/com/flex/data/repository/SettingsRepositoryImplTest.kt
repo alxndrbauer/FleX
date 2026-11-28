@@ -5,12 +5,15 @@ import com.flex.BaseUnitTest
 import com.flex.data.local.dao.QuotaRuleDao
 import com.flex.data.local.dao.SettingsDao
 import com.flex.data.local.dao.WorkTimeRuleDao
+import com.flex.data.local.dao.YearClosingDao
 import com.flex.data.local.entity.QuotaRuleEntity
 import com.flex.data.local.entity.SettingsEntity
 import com.flex.data.local.entity.WorkTimeRuleEntity
+import com.flex.data.local.entity.YearClosingEntity
 import com.flex.domain.model.QuotaRule
 import com.flex.domain.model.Settings
 import com.flex.domain.model.WorkTimeRule
+import com.flex.support.fixedClock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -37,12 +40,21 @@ class SettingsRepositoryImplTest : BaseUnitTest() {
     @Mock
     private lateinit var workTimeRuleDao: WorkTimeRuleDao
 
+    @Mock
+    private lateinit var yearClosingDao: YearClosingDao
+
     private lateinit var repository: SettingsRepositoryImpl
 
     @BeforeEach
     override fun setUp() {
         super.setUp()
-        repository = SettingsRepositoryImpl(settingsDao, quotaRuleDao, workTimeRuleDao)
+        repository = SettingsRepositoryImpl(
+            settingsDao = settingsDao,
+            quotaRuleDao = quotaRuleDao,
+            workTimeRuleDao = workTimeRuleDao,
+            yearClosingDao = yearClosingDao,
+            clock = fixedClock()
+        )
     }
 
     // ========== Settings Tests ==========
@@ -575,5 +587,93 @@ class SettingsRepositoryImplTest : BaseUnitTest() {
 
         // Then: Should return null
         assertThat(result).isNull()
+    }
+
+    // ========== Sync Getters Tests (#6) ==========
+
+    @Test
+    fun `getSettingsSync returns mapped Settings when entity exists`() = runTest {
+        val entity = SettingsEntity(
+            id = 1L,
+            dailyWorkMinutes = 450,
+            settingsYear = 2025
+        )
+        whenever(settingsDao.getSettingsSync()).thenReturn(entity)
+
+        val result = repository.getSettingsSync()
+
+        assertThat(result).isNotNull()
+        assertThat(result?.dailyWorkMinutes).isEqualTo(450)
+        assertThat(result?.settingsYear).isEqualTo(2025)
+    }
+
+    @Test
+    fun `getSettingsSync returns null when entity is null`() = runTest {
+        whenever(settingsDao.getSettingsSync()).thenReturn(null)
+
+        val result = repository.getSettingsSync()
+
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun `getWorkTimeRulesSync returns mapped WorkTimeRule list`() = runTest {
+        val entities = listOf(
+            WorkTimeRuleEntity(
+                id = 1L,
+                validFrom = "2025-01",
+                dailyWorkMinutes = 480,
+                monthlyWorkMinutes = 10000
+            )
+        )
+        whenever(workTimeRuleDao.getAllRulesSync()).thenReturn(entities)
+
+        val result = repository.getWorkTimeRulesSync()
+
+        assertThat(result).hasSize(1)
+        assertThat(result[0].id).isEqualTo(1L)
+        assertThat(result[0].validFrom).isEqualTo(YearMonth.of(2025, 1))
+        assertThat(result[0].dailyWorkMinutes).isEqualTo(480)
+    }
+
+    @Test
+    fun `getYearClosingsSync returns mapped YearClosing list`() = runTest {
+        val entities = listOf(
+            YearClosingEntity(
+                year = 2025,
+                annualVacationDays = 30,
+                carryOverVacationDays = 2,
+                specialVacationDays = 5,
+                specialVacationPaidOut = false,
+                startFlextimeMinutes = 60,
+                startOvertimeMinutes = 30,
+                endFlextimeMinutes = 120,
+                endOvertimeMinutes = 45,
+                usedVacationDays = 28
+            )
+        )
+        whenever(yearClosingDao.getAllClosingsSync()).thenReturn(entities)
+
+        val result = repository.getYearClosingsSync()
+
+        assertThat(result).hasSize(1)
+        assertThat(result[0].year).isEqualTo(2025)
+        assertThat(result[0].endFlextimeMinutes).isEqualTo(120)
+        assertThat(result[0].endOvertimeMinutes).isEqualTo(45)
+    }
+
+    @Test
+    fun `getYearClosingsSync returns empty list when yearClosingDao is null`() = runTest {
+        val repoWithoutClosingDao = SettingsRepositoryImpl(
+            settingsDao = settingsDao,
+            quotaRuleDao = quotaRuleDao,
+            workTimeRuleDao = workTimeRuleDao,
+            yearClosingDao = null,
+            clock = fixedClock()
+        )
+
+        val result = repoWithoutClosingDao.getYearClosingsSync()
+
+        assertThat(result).isEmpty()
     }
 }

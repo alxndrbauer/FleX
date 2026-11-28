@@ -1,7 +1,10 @@
 package com.flex.ui.settings
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -42,11 +45,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -57,6 +61,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flex.calendar.CalendarInfo
 import com.flex.ui.components.ChevronTrailing
 import com.flex.ui.components.SettingsGroup
@@ -69,7 +77,14 @@ import com.flex.ui.settings.dialogs.CalendarTypesDialog
 import com.flex.ui.settings.dialogs.IcsExportDialog
 import com.flex.ui.settings.dialogs.SyncRangeDialog
 import com.flex.ui.settings.dialogs.formatSyncTypesSummary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+private const val CALENDAR_TAG = "CalendarSettingsScreen"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,11 +92,12 @@ fun CalendarSettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val settings by viewModel.settings.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var showCalendarPickerDialog by remember { mutableStateOf(false) }
     var showCalendarTypesDialog by remember { mutableStateOf(false) }
@@ -89,18 +105,37 @@ fun CalendarSettingsScreen(
     var showIcsRangeDialog by remember { mutableStateOf(false) }
     var showFederalStateDialog by remember { mutableStateOf(false) }
     var pendingEnableCalendarSync by remember { mutableStateOf(false) }
+    var pendingOpenCalendarPicker by remember { mutableStateOf(false) }
     var availableCalendars by remember { mutableStateOf<List<CalendarInfo>>(emptyList()) }
     var pendingIcsContent by remember { mutableStateOf<String?>(null) }
-    var pendingIcsCount by remember { mutableStateOf(0) }
+    var pendingIcsCount by remember { mutableIntStateOf(0) }
+    var permissionRefreshKey by remember { mutableIntStateOf(0) }
 
     fun hasCalendarPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        val hasRead = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALENDAR
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasWrite = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.WRITE_CALENDAR
+        ) == PackageManager.PERMISSION_GRANTED
+        return hasRead && hasWrite
     }
 
-    LaunchedEffect(hasCalendarPermission()) {
-        if (hasCalendarPermission()) {
-            availableCalendars = viewModel.getAvailableCalendars()
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionRefreshKey++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(permissionRefreshKey) {
+        availableCalendars = if (hasCalendarPermission()) {
+            viewModel.getAvailableCalendars()
+        } else {
+            emptyList()
         }
     }
 
@@ -108,16 +143,22 @@ fun CalendarSettingsScreen(
         ActivityResultContracts.CreateDocument("text/calendar")
     ) { uri ->
         val count = pendingIcsCount
-        if (uri != null) {
-            val content = pendingIcsContent ?: return@rememberLauncherForActivityResult
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(content.toByteArray(Charsets.UTF_8))
-            }
+        val content = pendingIcsContent
+        pendingIcsContent = null
+        if (uri != null && content != null) {
             scope.launch {
-                snackbarHostState.showSnackbar("$count Einträge exportiert")
+                runCatching {
+                    writeIcsContentToUri(context.contentResolver, uri, content)
+                }.onSuccess {
+                    snackbarHostState.showSnackbar("$count Einträge exportiert")
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Log.w(CALENDAR_TAG, "ICS export failed", error)
+                    val msg = error.localizedMessage ?: "Unbekannter Fehler"
+                    snackbarHostState.showSnackbar("Export fehlgeschlagen: $msg")
+                }
             }
         }
-        pendingIcsContent = null
     }
 
     LaunchedEffect(pendingIcsContent) {
@@ -130,22 +171,31 @@ fun CalendarSettingsScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         val granted = results.values.all { it }
-        if (granted && pendingEnableCalendarSync) {
+        permissionRefreshKey++
+        if (granted) {
             availableCalendars = viewModel.getAvailableCalendars()
-            if (settings.calendarId != -1L) {
-                viewModel.saveCalendarSettings(
-                    enabled = true,
-                    calendarId = settings.calendarId,
-                    syncTypes = settings.calendarSyncTypes,
-                    syncOffice = settings.calendarSyncOffice,
-                    syncHomeOffice = settings.calendarSyncHomeOffice,
-                    eventPrefix = settings.calendarEventPrefix,
-                    noAlarm = settings.calendarEventNoAlarm
-                )
-            } else {
-                showCalendarPickerDialog = true
+            when {
+                pendingOpenCalendarPicker -> {
+                    showCalendarPickerDialog = true
+                }
+                pendingEnableCalendarSync -> {
+                    if (settings.calendarId != -1L) {
+                        viewModel.saveCalendarSettings(
+                            enabled = true,
+                            calendarId = settings.calendarId,
+                            syncTypes = settings.calendarSyncTypes,
+                            syncOffice = settings.calendarSyncOffice,
+                            syncHomeOffice = settings.calendarSyncHomeOffice,
+                            eventPrefix = settings.calendarEventPrefix,
+                            noAlarm = settings.calendarEventNoAlarm
+                        )
+                    } else {
+                        showCalendarPickerDialog = true
+                    }
+                }
             }
         }
+        pendingOpenCalendarPicker = false
         pendingEnableCalendarSync = false
     }
 
@@ -271,8 +321,18 @@ fun CalendarSettingsScreen(
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier.clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            availableCalendars = viewModel.getAvailableCalendars()
-                            showCalendarPickerDialog = true
+                            if (hasCalendarPermission()) {
+                                availableCalendars = viewModel.getAvailableCalendars()
+                                showCalendarPickerDialog = true
+                            } else {
+                                pendingOpenCalendarPicker = true
+                                calendarPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_CALENDAR,
+                                        Manifest.permission.WRITE_CALENDAR
+                                    )
+                                )
+                            }
                         }
                     )
                     SettingsGroupDivider()
@@ -294,19 +354,23 @@ fun CalendarSettingsScreen(
                         }
                     )
                     SettingsGroupDivider()
-                    var prefixText by remember(settings.calendarEventPrefix) { mutableStateOf(settings.calendarEventPrefix) }
+                    var prefixText by remember(settings.calendarEventPrefix) {
+                        mutableStateOf(settings.calendarEventPrefix)
+                    }
+                    val currentPrefixText by rememberUpdatedState(prefixText)
+                    val currentSettings by rememberUpdatedState(settings)
 
-                    DisposableEffect(prefixText) {
+                    DisposableEffect(Unit) {
                         onDispose {
-                            if (prefixText != settings.calendarEventPrefix) {
+                            if (currentPrefixText != currentSettings.calendarEventPrefix) {
                                 viewModel.saveCalendarSettings(
-                                    enabled = settings.calendarSyncEnabled,
-                                    calendarId = settings.calendarId,
-                                    syncTypes = settings.calendarSyncTypes,
-                                    syncOffice = settings.calendarSyncOffice,
-                                    syncHomeOffice = settings.calendarSyncHomeOffice,
-                                    eventPrefix = prefixText,
-                                    noAlarm = settings.calendarEventNoAlarm
+                                    enabled = currentSettings.calendarSyncEnabled,
+                                    calendarId = currentSettings.calendarId,
+                                    syncTypes = currentSettings.calendarSyncTypes,
+                                    syncOffice = currentSettings.calendarSyncOffice,
+                                    syncHomeOffice = currentSettings.calendarSyncHomeOffice,
+                                    eventPrefix = currentPrefixText,
+                                    noAlarm = currentSettings.calendarEventNoAlarm
                                 )
                             }
                         }
@@ -389,7 +453,7 @@ fun CalendarSettingsScreen(
                                         syncTypes = settings.calendarSyncTypes,
                                         syncOffice = settings.calendarSyncOffice,
                                         syncHomeOffice = settings.calendarSyncHomeOffice,
-                                        eventPrefix = settings.calendarEventPrefix,
+                                        eventPrefix = prefixText,
                                         noAlarm = noAlarm
                                     )
                                 }
@@ -585,5 +649,18 @@ fun CalendarSettingsScreen(
             },
             onDismiss = { showCalendarTypesDialog = false }
         )
+    }
+}
+
+internal suspend fun writeIcsContentToUri(
+    contentResolver: ContentResolver,
+    uri: Uri,
+    content: String,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
+    withContext(ioDispatcher) {
+        val stream = contentResolver.openOutputStream(uri)
+            ?: throw IOException("Ausgabestream konnte nicht geöffnet werden")
+        stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
     }
 }

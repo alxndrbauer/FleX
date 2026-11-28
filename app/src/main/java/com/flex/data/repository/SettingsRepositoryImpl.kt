@@ -34,13 +34,17 @@ class SettingsRepositoryImpl(
     private val workTimeRuleDao: WorkTimeRuleDao,
     private val yearClosingDao: YearClosingDao? = null,
     private val database: FlexDatabase? = null,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : SettingsRepository {
 
     override fun getSettings(): Flow<Settings> {
         return settingsDao.getSettings().map { entity ->
             entity?.toDomain() ?: Settings(settingsYear = Year.now(clock).value)
         }
+    }
+
+    override suspend fun getSettingsSync(): Settings? {
+        return settingsDao.getSettingsSync()?.toDomain()
     }
 
     override suspend fun saveSettings(settings: Settings) {
@@ -73,6 +77,10 @@ class SettingsRepositoryImpl(
         }
     }
 
+    override suspend fun getWorkTimeRulesSync(): List<WorkTimeRule> {
+        return workTimeRuleDao.getAllRulesSync().map { it.toDomain() }
+    }
+
     override suspend fun saveWorkTimeRule(rule: WorkTimeRule): Long {
         return workTimeRuleDao.insert(rule.toEntity())
     }
@@ -91,6 +99,11 @@ class SettingsRepositoryImpl(
     override fun getYearClosings(): Flow<List<YearClosing>> {
         val dao = yearClosingDao ?: return flowOf(emptyList())
         return dao.getAllClosings().map { entities -> entities.map { it.toDomain() } }
+    }
+
+    override suspend fun getYearClosingsSync(): List<YearClosing> {
+        val dao = yearClosingDao ?: return emptyList()
+        return dao.getAllClosingsSync().map { it.toDomain() }
     }
 
     override fun getYearClosing(year: Int): Flow<YearClosing?> {

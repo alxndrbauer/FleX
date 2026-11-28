@@ -15,6 +15,7 @@ import com.flex.domain.usecase.BuildPrognosisDaysUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.model.SyncPlannedDaysResult
 import com.flex.domain.model.WorkDay
@@ -41,9 +42,11 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -73,6 +76,8 @@ class PlanningViewModelTest : BaseUnitTest() {
         whenever(workDayRepository.getWorkDaysForYear(any())).thenReturn(flowOf(emptyList()))
         whenever(calculateQuota(any(), any(), any(), any(), any(), any())).thenReturn(QuotaStatus())
         whenever(calculateFlextime(any(), any(), anyOrNull(), any())).thenReturn(FlextimeBalance())
+        whenever(calculateFlextime.calculateDayDelta(any(), any(), any(), any()))
+            .thenReturn(DayFlextimeDelta(0L, 0L))
         whenever(calculateDayWorkTime(any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(calculateDayWorkTime(any(), any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(buildPrognosisDays(any(), any(), any(), any())).thenAnswer { inv -> inv.getArgument(1) }
@@ -569,6 +574,48 @@ class PlanningViewModelTest : BaseUnitTest() {
         advanceUntilIdle()
 
         assertThat(viewModel.uiState.value.officeHours.plannedOfficeMinutes).isEqualTo(120L)
+    }
+
+    @Test
+    fun `savePlannedHours ignores public holiday`() = runTest {
+        val holiday = LocalDate.of(2026, 5, 1) // Tag der Arbeit
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.savePlannedHours(holiday, 480)
+        advanceUntilIdle()
+
+        verify(workDayRepository, never()).saveWorkDay(any())
+        verify(workDayRepository, never()).saveTimeBlock(any())
+    }
+
+    @Test
+    fun `savePlannedHours normalizes BUSINESS_TRIP location to WorkLocation OFFICE`() = runTest {
+        val nextMonth = YearMonth.from(TestDates.FRIDAY).plusMonths(1)
+        val date = nextMonth.atDay(4)
+        val existingBt = WorkDay(
+            id = 7L,
+            date = date,
+            location = WorkLocation.HOME_OFFICE,
+            dayType = DayType.BUSINESS_TRIP,
+            isPlanned = true
+        )
+        whenever(getMonthWorkDays(nextMonth)).thenReturn(flowOf(listOf(existingBt)))
+        whenever(workDayRepository.saveWorkDay(any())).thenReturn(7L)
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.savePlannedHours(date, 480)
+        advanceUntilIdle()
+
+        val workDayCaptor = argumentCaptor<WorkDay>()
+        val blockCaptor = argumentCaptor<TimeBlock>()
+        verify(workDayRepository).saveWorkDay(workDayCaptor.capture())
+        verify(workDayRepository).saveTimeBlock(blockCaptor.capture())
+
+        assertThat(workDayCaptor.firstValue.location).isEqualTo(WorkLocation.OFFICE)
+        assertThat(blockCaptor.firstValue.location).isEqualTo(WorkLocation.OFFICE)
     }
 }
 

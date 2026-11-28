@@ -15,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
+import java.time.Clock
 import java.time.YearMonth
 
 @RunWith(AndroidJUnit4::class)
@@ -34,7 +35,8 @@ class SettingsRepositoryIntegrationTest {
         settingsRepository = SettingsRepositoryImpl(
             database.settingsDao(),
             database.quotaRuleDao(),
-            database.workTimeRuleDao()
+            database.workTimeRuleDao(),
+            clock = Clock.systemDefaultZone()
         )
     }
 

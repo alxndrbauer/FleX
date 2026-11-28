@@ -40,7 +40,7 @@ jobs:
         run: ./gradlew detekt --no-daemon
 
       - name: Run Unit Tests
-        run: xvfb-run ./gradlew testDebugUnitTest checkTestWallClock --no-daemon
+        run: xvfb-run ./gradlew testDebugUnitTest checkTestWallClock checkMainWallClock --no-daemon
 
       - name: Build Debug APK
         run: xvfb-run ./gradlew assembleDebug --no-daemon

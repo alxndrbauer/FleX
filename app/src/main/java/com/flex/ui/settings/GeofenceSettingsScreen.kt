@@ -56,7 +56,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +73,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flex.ui.settings.components.BadgeType
 import com.flex.ui.settings.components.GeofenceBadge
 import com.flex.ui.settings.components.GeofenceEventHistorySection
@@ -88,17 +88,20 @@ import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+private const val MAX_LATITUDE = 90.0
+private const val MAX_LONGITUDE = 180.0
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GeofenceSettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val settings by viewModel.settings.collectAsState()
-    val geofenceStatus by viewModel.geofenceStatus.collectAsState()
-    val geofenceRegistration by viewModel.geofenceRegistration.collectAsState()
-    val geofenceLastEvent by viewModel.geofenceLastEvent.collectAsState()
-    val geofenceEventHistory by viewModel.geofenceEventHistory.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val geofenceStatus by viewModel.geofenceStatus.collectAsStateWithLifecycle()
+    val geofenceRegistration by viewModel.geofenceRegistration.collectAsStateWithLifecycle()
+    val geofenceLastEvent by viewModel.geofenceLastEvent.collectAsStateWithLifecycle()
+    val geofenceEventHistory by viewModel.geofenceEventHistory.collectAsStateWithLifecycle()
     var historyExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -115,6 +118,9 @@ fun GeofenceSettingsScreen(
         mutableStateOf(settings.geofenceRadiusMeters.toInt().toString())
     }
     var geofenceError by remember { mutableStateOf(false) }
+    var missingCoordinateError by remember(settings.geofenceLat, settings.geofenceLon) {
+        mutableStateOf(false)
+    }
     var geofenceSaved by remember { mutableStateOf(false) }
 
     val currentRadiusFloat = (geofenceRadius.replace(',', '.').toFloatOrNull() ?: 150f).coerceIn(50f, 1000f)
@@ -136,18 +142,33 @@ fun GeofenceSettingsScreen(
         }
     }
 
+    val enableGeofencingIfValid: () -> Unit = {
+        val resolution = resolveGeofenceEnableState(
+            latText = geofenceLat,
+            lonText = geofenceLon,
+            radiusText = geofenceRadius,
+            fallbackCoords = settings.geofenceLat to settings.geofenceLon,
+            fallbackRadiusMeters = settings.geofenceRadiusMeters
+        )
+        geofenceEnabled = resolution.enabled
+        missingCoordinateError = resolution.showCoordinateError
+        resolution.coordinates?.let { coords ->
+            viewModel.saveGeofenceSettings(
+                true,
+                coords.first,
+                coords.second,
+                resolution.radiusMeters,
+                geofenceAddress
+            )
+        }
+    }
+
     val backgroundLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         statusRefreshKey++
         if (granted) {
-            geofenceEnabled = true
-            val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat
-            val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon
-            val radius = geofenceRadius.replace(',', '.').toFloatOrNull() ?: settings.geofenceRadiusMeters
-            if (lat != 0.0 && lon != 0.0) {
-                viewModel.saveGeofenceSettings(true, lat, lon, radius, geofenceAddress)
-            }
+            enableGeofencingIfValid()
         }
     }
 
@@ -159,13 +180,7 @@ fun GeofenceSettingsScreen(
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             } else {
-                geofenceEnabled = true
-                val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat
-                val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon
-                val radius = geofenceRadius.replace(',', '.').toFloatOrNull() ?: settings.geofenceRadiusMeters
-                if (lat != 0.0 && lon != 0.0) {
-                    viewModel.saveGeofenceSettings(true, lat, lon, radius, geofenceAddress)
-                }
+                enableGeofencingIfValid()
             }
         }
     }
@@ -308,23 +323,29 @@ fun GeofenceSettingsScreen(
                                         if (!hasBackgroundLocation) {
                                             backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                                         } else {
-                                            geofenceEnabled = true
-                                            val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat
-                                            val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon
-                                            val radius = geofenceRadius.replace(',', '.').toFloatOrNull() ?: settings.geofenceRadiusMeters
-                                            if (lat != 0.0 && lon != 0.0) {
-                                                viewModel.saveGeofenceSettings(true, lat, lon, radius, geofenceAddress)
-                                            }
+                                            enableGeofencingIfValid()
                                         }
                                     } else {
                                         locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                                     }
                                 } else {
                                     geofenceEnabled = false
-                                    val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat
-                                    val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon
-                                    val radius = geofenceRadius.replace(',', '.').toFloatOrNull() ?: settings.geofenceRadiusMeters
-                                    viewModel.saveGeofenceSettings(false, lat, lon, radius, geofenceAddress)
+                                    missingCoordinateError = false
+                                    val coords = resolveValidCoordinates(
+                                        geofenceLat,
+                                        geofenceLon,
+                                        settings.geofenceLat,
+                                        settings.geofenceLon
+                                    ) ?: (0.0 to 0.0)
+                                    val radius = geofenceRadius.replace(',', '.').toFloatOrNull()
+                                        ?: settings.geofenceRadiusMeters
+                                    viewModel.saveGeofenceSettings(
+                                        false,
+                                        coords.first,
+                                        coords.second,
+                                        radius,
+                                        geofenceAddress
+                                    )
                                 }
                             }
                         )
@@ -472,12 +493,25 @@ fun GeofenceSettingsScreen(
                 }
             }
 
+            val parsedLat = parseValidLatitude(geofenceLat)
+            val parsedLon = parseValidLongitude(geofenceLon)
+            val validCoordinates = parseValidCoordinates(geofenceLat, geofenceLon)
+            val isZeroOrigin = parsedLat == 0.0 && parsedLon == 0.0
+            val isLatError = (geofenceLat.isNotBlank() && parsedLat == null) ||
+                isZeroOrigin ||
+                (missingCoordinateError && parsedLat == null)
+            val isLonError = (geofenceLon.isNotBlank() && parsedLon == null) ||
+                isZeroOrigin ||
+                (missingCoordinateError && parsedLon == null)
+
             // ── Card 2: Büro-Standort ─────────────────────────────────────
             GeofenceLocationCard(
                 address = geofenceAddress,
                 latText = geofenceLat,
                 lonText = geofenceLon,
                 isError = geofenceError,
+                isLatError = isLatError,
+                isLonError = isLonError,
                 onAddressChange = {
                     geofenceAddress = it
                     geofenceError = false
@@ -485,10 +519,12 @@ fun GeofenceSettingsScreen(
                 onLatChange = {
                     geofenceLat = it.replace(',', '.')
                     geofenceError = false
+                    missingCoordinateError = false
                 },
                 onLonChange = {
                     geofenceLon = it.replace(',', '.')
                     geofenceError = false
+                    missingCoordinateError = false
                 },
                 onGeocodeAddress = {
                     viewModel.geocodeAddress(
@@ -497,6 +533,7 @@ fun GeofenceSettingsScreen(
                             geofenceLat = "%.6f".format(Locale.US, lat)
                             geofenceLon = "%.6f".format(Locale.US, lon)
                             geofenceError = false
+                            missingCoordinateError = false
                         },
                         onError = { geofenceError = true }
                     )
@@ -507,6 +544,7 @@ fun GeofenceSettingsScreen(
                             geofenceLat = "%.6f".format(Locale.US, lat)
                             geofenceLon = "%.6f".format(Locale.US, lon)
                             geofenceError = false
+                            missingCoordinateError = false
                         },
                         onError = { geofenceError = true }
                     )
@@ -516,23 +554,20 @@ fun GeofenceSettingsScreen(
             // ── Card 3: Radius-Einstellung & Speichern ────────────────────
             GeofenceRadiusCard(
                 currentRadiusFloat = currentRadiusFloat,
-                canSave = geofenceLat.isNotBlank() && geofenceLon.isNotBlank(),
+                canSave = validCoordinates != null,
                 isSaved = geofenceSaved,
                 onRadiusChange = { geofenceRadius = it },
                 onSave = {
-                    val lat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    val lon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: 0.0
+                    val (lat, lon) = parseValidCoordinates(geofenceLat, geofenceLon) ?: return@GeofenceRadiusCard
                     viewModel.saveGeofenceSettings(geofenceEnabled, lat, lon, currentRadiusFloat, geofenceAddress)
                     geofenceSaved = true
                 }
             )
 
             // ── Card 4: Map-Vorschau ──────────────────────────────────────
-            val currentLat = geofenceLat.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLat
-            val currentLon = geofenceLon.replace(',', '.').toDoubleOrNull() ?: settings.geofenceLon
             GeofenceMapPreviewCard(
-                lat = currentLat,
-                lon = currentLon,
+                lat = validCoordinates?.first ?: 0.0,
+                lon = validCoordinates?.second ?: 0.0,
                 radiusMeters = currentRadiusFloat
             )
 
@@ -555,5 +590,74 @@ fun GeofenceSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
+
+internal fun parseValidLatitude(text: String): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it in -MAX_LATITUDE..MAX_LATITUDE }
+
+internal fun parseValidLongitude(text: String): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it in -MAX_LONGITUDE..MAX_LONGITUDE }
+
+internal fun parseValidCoordinates(latText: String, lonText: String): Pair<Double, Double>? {
+    val lat = parseValidLatitude(latText)
+    val lon = parseValidLongitude(lonText)
+    return lat?.let { validLat ->
+        lon?.takeIf { !(validLat == 0.0 && it == 0.0) }?.let { validLat to it }
+    }
+}
+
+private fun resolveValidCoordinates(
+    latText: String,
+    lonText: String,
+    fallbackLat: Double,
+    fallbackLon: Double
+): Pair<Double, Double>? {
+    parseValidCoordinates(latText, lonText)?.let { return it }
+    val validFallback = fallbackLat.isFinite() &&
+        fallbackLon.isFinite() &&
+        fallbackLat in -MAX_LATITUDE..MAX_LATITUDE &&
+        fallbackLon in -MAX_LONGITUDE..MAX_LONGITUDE &&
+        !(fallbackLat == 0.0 && fallbackLon == 0.0)
+    return if (validFallback) fallbackLat to fallbackLon else null
+}
+
+internal data class GeofenceEnableResolution(
+    val enabled: Boolean,
+    val coordinates: Pair<Double, Double>?,
+    val radiusMeters: Float,
+    val showCoordinateError: Boolean
+)
+
+internal fun resolveGeofenceEnableState(
+    latText: String,
+    lonText: String,
+    radiusText: String,
+    fallbackCoords: Pair<Double, Double>,
+    fallbackRadiusMeters: Float
+): GeofenceEnableResolution {
+    val coords = resolveValidCoordinates(
+        latText,
+        lonText,
+        fallbackCoords.first,
+        fallbackCoords.second
+    )
+    val radius = radiusText.replace(',', '.').toFloatOrNull() ?: fallbackRadiusMeters
+    return if (coords != null) {
+        GeofenceEnableResolution(
+            enabled = true,
+            coordinates = coords,
+            radiusMeters = radius,
+            showCoordinateError = false
+        )
+    } else {
+        GeofenceEnableResolution(
+            enabled = false,
+            coordinates = null,
+            radiusMeters = radius,
+            showCoordinateError = true
+        )
     }
 }

@@ -29,12 +29,16 @@ import com.flex.domain.repository.SettingsRepository
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.GetSettingsUseCase
 import com.flex.domain.usecase.SyncPlannedDaysWithWorkTimeRuleUseCase
+import com.flex.di.IoDispatcher
 import com.flex.geofence.GeofenceManager
 import com.flex.wifi.WifiConnectionInfo
 import com.flex.wifi.WifiMonitor
 import com.google.android.gms.location.GeofencingRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -73,7 +77,8 @@ class SettingsViewModel @Inject constructor(
     private val icsExportService: IcsExportService,
     private val syncPlannedDaysWithWorkTimeRuleUseCase: SyncPlannedDaysWithWorkTimeRuleUseCase,
     private val widgetUpdater: WidgetUpdater,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     fun currentDate(): LocalDate = LocalDate.now(clock)
@@ -239,14 +244,18 @@ class SettingsViewModel @Inject constructor(
 
     // Returns Pair(lat, lon) or null if address not found
     fun geocodeAddress(address: String, onResult: (Double, Double) -> Unit, onError: () -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
+        viewModelScope.launch(ioDispatcher) {
+            runCatching {
                 Geocoder(context, Locale.getDefault()).getFromLocationName(address, 1) { results ->
                     val loc = results.firstOrNull()
-                    if (loc != null) onResult(loc.latitude, loc.longitude) else onError()
+                    viewModelScope.launch(Dispatchers.Main) {
+                        if (loc != null) onResult(loc.latitude, loc.longitude) else onError()
+                    }
                 }
-            } catch (_: Exception) {
-                onError()
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                Log.w("SettingsViewModel", "Geocoding failed", error)
+                withContext(Dispatchers.Main) { onError() }
             }
         }
     }
@@ -351,8 +360,10 @@ class SettingsViewModel @Inject constructor(
                 calendarSyncOffice = syncOffice,
                 calendarSyncHomeOffice = syncHomeOffice
             )
-            val days = workDayRepository.getWorkDaysInRange(start, end).firstOrNull() ?: emptyList()
-            val (content, count) = icsExportService.exportToIcs(days, settings)
+            val (content, count) = withContext(ioDispatcher) {
+                val days = workDayRepository.getWorkDaysInRange(start, end).firstOrNull() ?: emptyList()
+                icsExportService.exportToIcs(days, settings)
+            }
             onResult(content, count)
         }
     }

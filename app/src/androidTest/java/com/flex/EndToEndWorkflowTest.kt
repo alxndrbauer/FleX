@@ -27,6 +27,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -58,7 +59,12 @@ class EndToEndWorkflowTest {
         timeBlockDao = database.timeBlockDao()
         settingsDao = database.settingsDao()
 
-        settingsRepository = SettingsRepositoryImpl(settingsDao, database.quotaRuleDao(), database.workTimeRuleDao())
+        settingsRepository = SettingsRepositoryImpl(
+            settingsDao,
+            database.quotaRuleDao(),
+            database.workTimeRuleDao(),
+            clock = Clock.systemDefaultZone()
+        )
         val calendarSyncService = CalendarSyncService(context, database.calendarEventDao(), CalendarEventMapper())
         workDayRepository = WorkDayRepositoryImpl(workDayDao, timeBlockDao, calendarSyncService, settingsRepository)
 

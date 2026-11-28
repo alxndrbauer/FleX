@@ -19,7 +19,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,11 +83,7 @@ class WorkTimerNotificationBuilder @Inject constructor(
         progressMax: Int
     ): Notification {
         // Offset setWhen by the deducted break so the chronometer shows net time, not gross time.
-        val startEpoch = LocalDate.now(clock)
-            .atTime(runningBlockStart)
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli() + breakMinutes * 60_000L
+        val startEpoch = computeStartEpochMillis(runningBlockStart, breakMinutes)
 
         return if (Build.VERSION.SDK_INT >= 36) {
             val targetLocation = if (location == WorkLocation.OFFICE) WorkLocation.HOME_OFFICE else WorkLocation.OFFICE
@@ -121,16 +116,23 @@ class WorkTimerNotificationBuilder @Inject constructor(
         }
     }
 
+    internal fun computeStartEpochMillis(
+        runningBlockStart: LocalTime,
+        breakMinutes: Long
+    ): Long = LocalDate.now(clock)
+        .atTime(runningBlockStart)
+        .atZone(clock.zone)
+        .toInstant()
+        .toEpochMilli() + breakMinutes * MILLIS_PER_MINUTE
+
     fun buildPauseNotification(
         pauseStartTime: Long,
         netMinutes: Long,
         targetMinutes: Long,
-        location: WorkLocation
+        location: WorkLocation,
+        isBusinessTrip: Boolean = false
     ): Notification {
-        val locationLabel = when (location) {
-            WorkLocation.OFFICE -> "Büro"
-            WorkLocation.HOME_OFFICE -> "Home-Office"
-        }
+        val locationLabel = resolveNotificationLocationLabel(location, isBusinessTrip)
         val flexDelta = netMinutes - targetMinutes
         val content = "${formatDuration(netMinutes)} / ${formatDuration(targetMinutes)} · $locationLabel"
         val subText = "Flexzeit: ${formatFlexDelta(flexDelta)}"
@@ -207,41 +209,23 @@ class WorkTimerNotificationBuilder @Inject constructor(
         val trackerIcon = Icon.createWithResource(context, R.drawable.ic_notification)
             .setTint(primaryColor)
 
+        val spec = createProgressStyleSpec(
+            netMinutes = netMinutes,
+            targetMinutes = targetMinutes,
+            isOvertime = isOvertime
+        )
+
         val progressStyle = Notification.ProgressStyle()
             .setStyledByProgress(true)
-            .setProgress(netMinutes.toInt())
+            .setProgress(spec.progress)
             .setProgressTrackerIcon(trackerIcon)
 
-        // Segment 1: 0 → 6h (vor Pausenpflicht)
-        val seg1 = BREAK_THRESHOLD_MINUTES.coerceAtMost(targetMinutes.toInt())
-        progressStyle.addProgressSegment(Notification.ProgressStyle.Segment(seg1))
-
-        // Segment 2: 6h → Tagessoll
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((targetMinutes - BREAK_THRESHOLD_MINUTES).toInt())
-            )
+        spec.segmentLengths.forEach { length ->
+            progressStyle.addProgressSegment(Notification.ProgressStyle.Segment(length))
         }
-
-        // Segment 3: Überstunden (wächst dynamisch mit)
-        if (isOvertime) {
-            progressStyle.addProgressSegment(
-                Notification.ProgressStyle.Segment((netMinutes - targetMinutes).toInt())
-            )
+        spec.pointPositions.forEach { position ->
+            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(position))
         }
-
-        // Etappen-Markierung bei 6h
-        if (targetMinutes > BREAK_THRESHOLD_MINUTES) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(BREAK_THRESHOLD_MINUTES))
-        }
-
-        // Etappen-Markierung bei 9h (zweite Pausenschwelle)
-        if (netMinutes > 540) {
-            progressStyle.addProgressPoint(Notification.ProgressStyle.Point(540))
-        }
-
-        // Etappen-Markierung bei Tagessoll
-        progressStyle.addProgressPoint(Notification.ProgressStyle.Point(targetMinutes.toInt()))
 
         return progressStyle
     }
@@ -371,7 +355,7 @@ class WorkTimerNotificationBuilder @Inject constructor(
 
     companion object {
         private const val CHANNEL_ID = "work_timer_channel"
-        private const val BREAK_THRESHOLD_MINUTES = 360 // 6h
+        private const val MILLIS_PER_MINUTE = 60_000L
 
         fun formatDuration(minutes: Long): String {
             val h = minutes / 60
@@ -386,7 +370,7 @@ class WorkTimerNotificationBuilder @Inject constructor(
         }
 
         fun formatFlexDelta(deltaMinutes: Long): String {
-            val sign = if (deltaMinutes >= 0) "+" else "−"
+            val sign = if (deltaMinutes >= 0) "+" else "-"
             val abs = kotlin.math.abs(deltaMinutes)
             val h = abs / 60
             val m = abs % 60

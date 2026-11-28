@@ -7,6 +7,7 @@ import com.flex.domain.events.DataChangeEventBus
 import com.flex.domain.events.UndoEvent
 import com.flex.domain.model.DayType
 import com.flex.domain.model.FlextimeBalance
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.QuotaStatus
 import com.flex.domain.model.Settings
 import com.flex.domain.model.TimeBlock
@@ -46,9 +47,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -124,23 +128,38 @@ class HomeViewModel @Inject constructor(
     private val autoBookPlannedDaysUseCase: AutoBookPlannedDaysUseCase,
     private val checkTimeBlockOverlap: CheckTimeBlockOverlapUseCase = CheckTimeBlockOverlapUseCase(),
     private val calculateProjectedEndTime: CalculateProjectedEndTimeUseCase = CalculateProjectedEndTimeUseCase(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val yearContextResolver: YearContextResolver = YearContextResolver(calculateFlextime),
     private val observeYearContext: ObserveYearContextUseCase = ObserveYearContextUseCase(workDayRepository, yearContextResolver),
     private val checkSpecialVacationEligibility: CheckSpecialVacationEligibilityUseCase = CheckSpecialVacationEligibilityUseCase()
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        HomeUiState(
+            today = LocalDate.now(clock),
+            selectedDate = LocalDate.now(clock),
+            now = LocalTime.now(clock)
+        )
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val _undoEvent = MutableSharedFlow<UndoEvent>()
     val undoEvent: SharedFlow<UndoEvent> = _undoEvent.asSharedFlow()
 
-    private val _whatsNewEvent = MutableSharedFlow<String>()
-    val whatsNewEvent: SharedFlow<String> = _whatsNewEvent.asSharedFlow()
+    private val _whatsNewEvent = MutableStateFlow<String?>(null)
+    val whatsNewEvent: StateFlow<String?> = _whatsNewEvent.asStateFlow()
+
+    private val _isLiveTickerActive = MutableStateFlow(false)
+    internal val isLiveTickerActive: StateFlow<Boolean> = _isLiveTickerActive.asStateFlow()
 
     private val _remainingMinutes = MutableStateFlow<Int?>(null)
     val remainingMinutes: StateFlow<Int?> = _remainingMinutes.asStateFlow()
+
+    @Volatile
+    private var lastAutoBookedDate: LocalDate? = null
+
+    @Volatile
+    private var lastKnownToday: LocalDate = LocalDate.now(clock)
 
     private data class LiveCalculationSnapshot(
         val workTimeRules: List<WorkTimeRule> = emptyList(),
@@ -214,10 +233,14 @@ class HomeViewModel @Inject constructor(
     private fun checkWhatsNew() {
         val lastSeen = whatsNewPreferences.getLastSeenVersionCode()
         if (lastSeen > 0 && BuildConfig.VERSION_CODE > lastSeen) {
-            viewModelScope.launch {
-                _whatsNewEvent.emit(BuildConfig.VERSION_NAME)
-            }
+            _whatsNewEvent.value = BuildConfig.VERSION_NAME
+        } else if (lastSeen == 0) {
+            whatsNewPreferences.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
         }
+    }
+
+    fun markWhatsNewSeen() {
+        _whatsNewEvent.value = null
         whatsNewPreferences.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
     }
 
@@ -226,13 +249,17 @@ class HomeViewModel @Inject constructor(
             while (true) {
                 val currentDate = LocalDate.now(clock)
                 val millisUntilMidnight = java.time.Duration.between(
-                    java.time.LocalDateTime.now(clock),
+                    LocalDateTime.now(clock),
                     currentDate.plusDays(1).atStartOfDay()
                 ).toMillis()
                 delay(millisUntilMidnight + 500)
+                val newToday = LocalDate.now(clock)
+                lastKnownToday = newToday
                 autoBookPlannedDays()
                 if (_selectedDate.value == currentDate) {
-                    _selectedDate.value = LocalDate.now(clock)
+                    _selectedDate.value = newToday
+                } else {
+                    refreshFlextimeData()
                 }
             }
         }
@@ -242,59 +269,99 @@ class HomeViewModel @Inject constructor(
         val state = _uiState.value
         val today = LocalDate.now(clock)
         if (state.isClockRunning && state.selectedDate == today) {
-            val now = LocalTime.now(clock)
-            val blocksForCalc = state.timeBlocks.map { block ->
-                if (block.endTime == null) block.copy(endTime = now) else block
+            applyLiveWorkTimeUpdate(state, today)
+        } else if (state.projectedEndTime != null) {
+            _uiState.update { current ->
+                if (current.isClockRunning && current.selectedDate == today) current
+                else current.copy(projectedEndTime = null)
             }
-            val isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP
-            val liveWorkTime = if (isBusinessTrip) calculateDayWorkTime(blocksForCalc, isBusinessTrip = true) else calculateDayWorkTime(blocksForCalc)
-            val liveFlexDelta = liveWorkTime.netMinutes - state.baseDayNetMinutes
-            val liveBreakCheck = if (state.settings.breakWarningEnabled) {
-                if (isBusinessTrip) checkBreakViolation(blocksForCalc, now = LocalTime.now(clock), isBusinessTrip = true)
-                else checkBreakViolation(blocksForCalc, now = LocalTime.now(clock))
-            } else BreakCheckResult(emptyList(), skipped = false)
+        }
+        _remainingMinutes.value = computeRemainingMinutes(_uiState.value)
+    }
 
-            val todayWithNow = (state.workDay ?: WorkDay(date = today, location = state.selectedLocation, dayType = state.selectedDayType))
-                .copy(dayType = state.selectedDayType, timeBlocks = blocksForCalc)
-            val todayYearMonth = YearMonth.from(today)
-            val selectedYearMonth = YearMonth.from(state.selectedDate)
-            val snapshot = liveSnapshot
-            val snapshotRules = snapshot?.workTimeRules.orEmpty()
-            val liveMonthDays = snapshot?.monthDays.orEmpty().filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
-            val liveYearDays = snapshot?.yearDays.orEmpty().filter { !it.isPlanned && it.date != today } + listOf(todayWithNow)
-            val liveFlextime = calculateFlextime(liveYearDays, snapshot?.todayYearSettings ?: Settings(), todayYearMonth, snapshotRules)
-            val liveMonthlyFlextime = calculateFlextime(
-                liveMonthDays,
-                state.settings.copy(initialOvertimeMinutes = (snapshot?.monthStartOvertime ?: 0L).toInt()),
-                selectedYearMonth,
-                snapshotRules
-            )
-            val liveOverlap = checkTimeBlockOverlap(state.timeBlocks, now)
+    private fun applyLiveWorkTimeUpdate(state: HomeUiState, today: LocalDate) {
+        val now = LocalTime.now(clock)
+        val blocksForCalc = state.timeBlocks.map { block ->
+            if (block.endTime == null) block.copy(endTime = now) else block
+        }
+        val isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP
+        val liveWorkTime = if (isBusinessTrip) {
+            calculateDayWorkTime(blocksForCalc, isBusinessTrip = true)
+        } else {
+            calculateDayWorkTime(blocksForCalc)
+        }
+        val liveFlexDelta = liveWorkTime.netMinutes - state.baseDayNetMinutes
+        val liveBreakCheck = if (state.settings.breakWarningEnabled) {
+            if (isBusinessTrip) checkBreakViolation(blocksForCalc, now = now, isBusinessTrip = true)
+            else checkBreakViolation(blocksForCalc, now = now)
+        } else {
+            BreakCheckResult(emptyList(), skipped = false)
+        }
 
-            _uiState.update {
-                it.copy(
+        val baseDay = state.workDay ?: WorkDay(
+            date = today,
+            location = state.selectedLocation,
+            dayType = state.selectedDayType
+        )
+        val todayWithNow = baseDay.copy(dayType = state.selectedDayType, timeBlocks = blocksForCalc)
+        val todayYearMonth = YearMonth.from(today)
+        val selectedYearMonth = YearMonth.from(state.selectedDate)
+        val snapshot = liveSnapshot
+        val snapshotRules = snapshot?.workTimeRules.orEmpty()
+        val liveMonthDays = snapshot?.monthDays.orEmpty().filter { !it.isPlanned && it.date != today } + todayWithNow
+        val liveYearDays = snapshot?.yearDays.orEmpty().filter { !it.isPlanned && it.date != today } + todayWithNow
+        val liveFlextime = calculateFlextime(
+            liveYearDays,
+            snapshot?.todayYearSettings ?: state.settings,
+            todayYearMonth,
+            snapshotRules
+        )
+        val liveMonthlyFlextime = calculateFlextime(
+            liveMonthDays,
+            state.settings.copy(initialOvertimeMinutes = (snapshot?.monthStartOvertime ?: 0L).toInt()),
+            selectedYearMonth,
+            snapshotRules
+        )
+        val liveOverlap = checkTimeBlockOverlap(state.timeBlocks, now)
+
+        _uiState.update { current ->
+            if (!current.isClockRunning || current.selectedDate != today) {
+                current
+            } else {
+                current.copy(
                     dayWorkTime = liveWorkTime,
                     liveFlextimeDelta = liveFlexDelta,
                     breakCheckResult = liveBreakCheck,
                     liveFlextimeBalance = liveFlextime,
                     liveMonthlyFlextimeBalance = liveMonthlyFlextime,
-                    selectedDateFlextimeBalance = if (it.selectedDate == today) liveFlextime else it.selectedDateFlextimeBalance,
+                    selectedDateFlextimeBalance = liveFlextime,
                     hasTimeBlockOverlap = liveOverlap,
-                    projectedEndTime = computeProjectedEndTime(it)
+                    projectedEndTime = computeProjectedEndTime(current)
                 )
             }
-        } else if (_uiState.value.projectedEndTime != null) {
-            _uiState.update { it.copy(projectedEndTime = null) }
         }
-        _remainingMinutes.value = computeRemainingMinutes(_uiState.value)
     }
 
     private fun launchRemainingMinutesTicker() {
         viewModelScope.launch(Dispatchers.Default) {
-            while (true) {
-                delay(15_000L)
-                updateLiveWorkTime()
-            }
+            _uiState.subscriptionCount
+                .map { it > 0 }
+                .distinctUntilChanged()
+                .collectLatest { hasSubscribers ->
+                    if (hasSubscribers) {
+                        _isLiveTickerActive.value = true
+                        try {
+                            while (true) {
+                                delay(15_000L)
+                                updateLiveWorkTime()
+                            }
+                        } finally {
+                            _isLiveTickerActive.value = false
+                        }
+                    } else {
+                        _isLiveTickerActive.value = false
+                    }
+                }
         }
     }
 
@@ -478,7 +545,11 @@ class HomeViewModel @Inject constructor(
                                 workDay = workDay,
                                 timeBlocks = timeBlocks,
                                 isClockRunning = isRunning,
-                                selectedLocation = workDay?.location ?: WorkLocation.OFFICE,
+                                selectedLocation = if (isBusinessTrip) {
+                                    WorkLocation.OFFICE
+                                } else {
+                                    workDay?.location ?: WorkLocation.OFFICE
+                                },
                                 selectedDayType = selectedDayType,
                                 dayWorkTime = initialDayResult,
                                 baseDayNetMinutes = baseDayResult.netMinutes,
@@ -526,13 +597,27 @@ class HomeViewModel @Inject constructor(
     }
 
     fun autoBookPlannedDays() {
+        val today = LocalDate.now(clock)
+        if (lastAutoBookedDate == today) return
+        lastAutoBookedDate = today
         viewModelScope.launch {
-            autoBookPlannedDaysUseCase(LocalDate.now(clock))
+            autoBookPlannedDaysUseCase(today)
         }
     }
 
     fun onResume() {
+        val today = LocalDate.now(clock)
+        if (today != lastKnownToday) {
+            val previousToday = lastKnownToday
+            lastKnownToday = today
+            if (_selectedDate.value == previousToday) {
+                _selectedDate.value = today
+            } else {
+                refreshFlextimeData()
+            }
+        }
         checkPermissions()
+        autoBookPlannedDays()
         updateLiveWorkTime()
     }
 
@@ -561,9 +646,15 @@ class HomeViewModel @Inject constructor(
         _selectedDate.value = date
     }
 
+    private fun isBusinessTrip(
+        state: HomeUiState = _uiState.value,
+        dayType: DayType = state.selectedDayType
+    ): Boolean = dayType == DayType.BUSINESS_TRIP || state.workDay?.dayType == DayType.BUSINESS_TRIP
+
     fun clockIn() {
         viewModelScope.launch {
             val state = _uiState.value
+            if (PublicHolidays.isHoliday(state.selectedDate)) return@launch
             val now = LocalTime.now(clock).withSecond(0).withNano(0)
             val targetDayType = when {
                 state.selectedDayType.isWorkLike -> state.selectedDayType
@@ -632,6 +723,8 @@ class HomeViewModel @Inject constructor(
 
     fun setLocation(location: WorkLocation) {
         viewModelScope.launch {
+            val state = _uiState.value
+            if (PublicHolidays.isHoliday(state.selectedDate) || isBusinessTrip(state)) return@launch
             _uiState.update { it.copy(selectedLocation = location) }
             _uiState.value.workDay?.let { workDay ->
                 workDayRepository.saveWorkDay(workDay.copy(location = location))
@@ -639,21 +732,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private fun isDayTypeSelectionBlocked(dayType: DayType, state: HomeUiState): Boolean {
+        val holidayBlocked = PublicHolidays.isHoliday(state.selectedDate)
+        val specialVacationBlocked = dayType == DayType.SPECIAL_VACATION &&
+            checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
+        val overtimeBlocked = dayType == DayType.OVERTIME_DAY && state.isOvertimeDayBlocked
+        return holidayBlocked || specialVacationBlocked || overtimeBlocked
+    }
+
     fun setDayType(dayType: DayType) {
-        val state = _uiState.value
-        val isPaidOutBlocked = checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
-        if (dayType == DayType.SPECIAL_VACATION && isPaidOutBlocked) {
-            return
-        }
-        if (dayType == DayType.OVERTIME_DAY && state.isOvertimeDayBlocked) {
-            return
-        }
+        if (isDayTypeSelectionBlocked(dayType, _uiState.value)) return
         _localDayTypeOverride.value = dayType
     }
 
     fun saveManualEntry(startTime: LocalTime, endTime: LocalTime, location: WorkLocation) {
         viewModelScope.launch {
             val state = _uiState.value
+            if (PublicHolidays.isHoliday(state.selectedDate)) return@launch
             val isPaidOutBlocked = checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
             val targetDayType = if (state.selectedDayType == DayType.SPECIAL_VACATION && isPaidOutBlocked) {
                 DayType.WORK
@@ -701,6 +796,7 @@ class HomeViewModel @Inject constructor(
     fun saveDurationEntry(totalMinutes: Int, location: WorkLocation) {
         viewModelScope.launch {
             val state = _uiState.value
+            if (PublicHolidays.isHoliday(state.selectedDate)) return@launch
             val targetDayType = if (state.selectedDayType == DayType.SPECIAL_VACATION &&
                 checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
             ) {
@@ -756,10 +852,13 @@ class HomeViewModel @Inject constructor(
         isDuration: Boolean = block.isDuration
     ) {
         viewModelScope.launch {
+            val state = _uiState.value
+            val targetDate = state.workDay?.date ?: state.selectedDate
+            if (PublicHolidays.isHoliday(targetDate)) return@launch
             val wasRunning = block.endTime == null
             val isNowRunning = endTime == null
-            val workDay = _uiState.value.workDay
-            val isBT = _uiState.value.selectedDayType == DayType.BUSINESS_TRIP || workDay?.dayType == DayType.BUSINESS_TRIP
+            val workDay = state.workDay
+            val isBT = isBusinessTrip(state)
             val effectiveLocation = if (isBT) WorkLocation.OFFICE else location
             if (workDay != null && workDay.isPlanned) {
                 workDayRepository.saveWorkDay(workDay.copy(isPlanned = false, location = effectiveLocation))
@@ -785,7 +884,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun toggleTimeBlockLocation(block: TimeBlock) {
-        if (_uiState.value.selectedDayType == DayType.BUSINESS_TRIP || _uiState.value.workDay?.dayType == DayType.BUSINESS_TRIP) return
+        if (PublicHolidays.isHoliday(_uiState.value.selectedDate) || isBusinessTrip()) return
         val newLocation = if (block.location == WorkLocation.OFFICE) WorkLocation.HOME_OFFICE else WorkLocation.OFFICE
         val wasRunning = block.endTime == null
         viewModelScope.launch {
@@ -815,32 +914,7 @@ class HomeViewModel @Inject constructor(
         location: WorkLocation,
         isDuration: Boolean = block.isDuration
     ) {
-        viewModelScope.launch {
-            val wasRunning = block.endTime == null
-            val isNowRunning = endTime == null
-            val workDay = _uiState.value.workDay
-            if (workDay != null && workDay.isPlanned) {
-                workDayRepository.saveWorkDay(workDay.copy(isPlanned = false, location = location))
-                workDay.timeBlocks.filter { it.id != block.id && it.isDuration }.forEach {
-                    workDayRepository.deleteTimeBlock(it)
-                }
-            }
-            workDayRepository.saveTimeBlock(
-                block.copy(startTime = startTime, endTime = endTime, location = location, isDuration = isDuration)
-            )
-            if (wasRunning && !isNowRunning) {
-                workSessionCoordinator.syncSystemState(isRunning = false, isPaused = false)
-            } else if (isNowRunning) {
-                val state = _uiState.value
-                workSessionCoordinator.syncSystemState(
-                    isRunning = true,
-                    isPaused = false,
-                    runningBlockStartTime = startTime,
-                    isBusinessTrip = state.selectedDayType == DayType.BUSINESS_TRIP || workDay?.dayType == DayType.BUSINESS_TRIP,
-                    settings = state.settings
-                )
-            }
-        }
+        updateTimeBlock(block, startTime, endTime, location, isDuration)
     }
 
     fun unplanWorkDay() {
@@ -885,14 +959,7 @@ class HomeViewModel @Inject constructor(
 
     fun saveDayType(dayType: DayType) {
         val state = _uiState.value
-        if (dayType == DayType.SPECIAL_VACATION &&
-            checkSpecialVacationEligibility.isBlocked(state.selectedDate, state.isSpecialVacationPaidOut)
-        ) {
-            return
-        }
-        if (dayType == DayType.OVERTIME_DAY && state.isOvertimeDayBlocked) {
-            return
-        }
+        if (isDayTypeSelectionBlocked(dayType, state)) return
         viewModelScope.launch {
             val isBT = dayType == DayType.BUSINESS_TRIP
             val effectiveLoc = if (isBT) WorkLocation.OFFICE else state.selectedLocation

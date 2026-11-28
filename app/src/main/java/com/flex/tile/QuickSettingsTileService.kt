@@ -3,10 +3,10 @@ package com.flex.tile
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import com.flex.R
 import com.flex.automation.WorkSessionCoordinator
 import com.flex.data.local.PausePreferences
-import com.flex.domain.model.WorkLocation
 import com.flex.domain.repository.WorkDayRepository
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import dagger.hilt.android.AndroidEntryPoint
@@ -18,11 +18,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -49,18 +47,10 @@ class QuickSettingsTileService : TileService() {
         serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
         val today = LocalDate.now(clock)
-        serviceScope.launch {
-            val initialWorkDay = runCatching {
-                withContext(Dispatchers.IO) {
-                    workDayRepository.getWorkDay(today).first()
-                }
-            }.getOrNull()
-            updateTileWithWorkDay(initialWorkDay)
-        }
 
-        // Continuous Flow collection for dynamic updates while listening
+        // Continuous Flow collection emits initial state immediately and tracks updates while listening
         serviceScope.launch {
-            workDayRepository.getWorkDay(today).collect { workDay ->
+            observeTileWorkDay(workDayRepository, today) { workDay ->
                 updateTileWithWorkDay(workDay)
             }
         }
@@ -89,22 +79,21 @@ class QuickSettingsTileService : TileService() {
         val action = {
             actionScope.launch {
                 val today = LocalDate.now(clock)
-                val workDay = runCatching {
-                    workDayRepository.getWorkDay(today).first()
-                }.getOrNull()
-                val isClockRunning = workDay?.timeBlocks?.any { it.endTime == null } == true
-
-                if (isClockRunning) {
-                    workSessionCoordinator.clockOut()
-                } else {
-                    workSessionCoordinator.clockIn()
-                }
-
-                // Immediately update tile with the new state directly
-                val updatedWorkDay = runCatching {
-                    workDayRepository.getWorkDay(today).first()
-                }.getOrNull()
-                updateTileWithWorkDay(updatedWorkDay)
+                handleTileClick(
+                    today = today,
+                    workDayRepository = workDayRepository,
+                    workSessionCoordinator = workSessionCoordinator,
+                    onHolidayBlocked = {
+                        Toast.makeText(
+                            this@QuickSettingsTileService,
+                            "Feiertag – Einstempeln nicht möglich",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onUpdatedWorkDay = { updatedWorkDay ->
+                        updateTileWithWorkDay(updatedWorkDay)
+                    }
+                )
             }
         }
 
@@ -117,29 +106,18 @@ class QuickSettingsTileService : TileService() {
 
     private fun updateTileWithWorkDay(workDay: com.flex.domain.model.WorkDay?) {
         val tile = qsTile ?: return
-        val runningBlock = workDay?.timeBlocks?.find { it.endTime == null }
+        val presentation = resolveTilePresentation(
+            workDay = workDay,
+            isPaused = pausePreferences.isPaused,
+            today = LocalDate.now(clock),
+            now = LocalTime.now(clock),
+            calculateDayWorkTime = calculateDayWorkTime
+        )
 
         tile.label = getString(R.string.app_name)
-
-        if (runningBlock != null) {
-            tile.state = Tile.STATE_ACTIVE
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
-            val blocks = workDay.timeBlocks.map { if (it.endTime == null) it.copy(endTime = LocalTime.now(clock)) else it }
-            val netMinutes = calculateDayWorkTime(blocks).netMinutes
-            val loc = if (runningBlock.location == WorkLocation.HOME_OFFICE) "Home-Office" else "Büro"
-            val h = netMinutes / 60
-            val m = netMinutes % 60
-            val dur = String.format(Locale.getDefault(), "%d:%02d h", h, m)
-            tile.subtitle = "$dur · $loc"
-        } else if (pausePreferences.isPaused) {
-            tile.state = Tile.STATE_INACTIVE
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
-            tile.subtitle = "In Pause"
-        } else {
-            tile.state = Tile.STATE_INACTIVE
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
-            tile.subtitle = "Ausgestempelt"
-        }
+        tile.state = if (presentation.isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
+        tile.subtitle = presentation.subtitle
         tile.updateTile()
     }
 }

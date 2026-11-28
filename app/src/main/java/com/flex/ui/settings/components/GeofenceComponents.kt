@@ -69,6 +69,9 @@ import com.flex.ui.theme.HomeOfficeColor
 import java.time.Instant
 import java.time.ZoneId
 
+private const val MAX_MAP_LATITUDE = 90.0
+private const val MAX_MAP_LONGITUDE = 180.0
+
 enum class BadgeType {
     SUCCESS, WARNING, ERROR, NEUTRAL
 }
@@ -208,6 +211,8 @@ fun GeofenceLocationCard(
     latText: String,
     lonText: String,
     isError: Boolean,
+    isLatError: Boolean = false,
+    isLonError: Boolean = false,
     onAddressChange: (String) -> Unit,
     onLatChange: (String) -> Unit,
     onLonChange: (String) -> Unit,
@@ -302,6 +307,10 @@ fun GeofenceLocationCard(
                     placeholder = { Text("48.137154") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
+                    isError = isLatError,
+                    supportingText = if (isLatError) {
+                        { Text("−90 bis 90") }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -312,6 +321,10 @@ fun GeofenceLocationCard(
                     placeholder = { Text("11.576124") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
+                    isError = isLonError,
+                    supportingText = if (isLonError) {
+                        { Text("−180 bis 180") }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -462,6 +475,11 @@ fun GeofenceMapPreviewCard(
     lon: Double,
     radiusMeters: Float
 ) {
+    val hasValidCoords = lat.isFinite() &&
+        lon.isFinite() &&
+        lat in -MAX_MAP_LATITUDE..MAX_MAP_LATITUDE &&
+        lon in -MAX_MAP_LONGITUDE..MAX_MAP_LONGITUDE &&
+        !(lat == 0.0 && lon == 0.0)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -492,7 +510,7 @@ fun GeofenceMapPreviewCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                if (lat != 0.0 && lon != 0.0) {
+                if (hasValidCoords) {
                     Text(
                         text = "Radius: ${radiusMeters.toInt()} m",
                         style = MaterialTheme.typography.labelMedium,
@@ -501,7 +519,7 @@ fun GeofenceMapPreviewCard(
                 }
             }
 
-            if (lat != 0.0 && lon != 0.0) {
+            if (hasValidCoords) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

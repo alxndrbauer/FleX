@@ -99,8 +99,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +172,7 @@ fun MonthScreen(
     initialMonth: YearMonth? = null,
     onInitialMonthConsumed: () -> Unit = {}
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -272,7 +272,6 @@ fun MonthScreen(
             }
 
             val pagerState = rememberPagerState { 2 }
-            val scope = rememberCoroutineScope()
 
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,

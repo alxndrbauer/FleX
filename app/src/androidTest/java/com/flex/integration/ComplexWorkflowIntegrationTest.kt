@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -50,7 +51,12 @@ class ComplexWorkflowIntegrationTest {
             FlexDatabase::class.java
         ).build()
 
-        settingsRepository = SettingsRepositoryImpl(database.settingsDao(), database.quotaRuleDao(), database.workTimeRuleDao())
+        settingsRepository = SettingsRepositoryImpl(
+            database.settingsDao(),
+            database.quotaRuleDao(),
+            database.workTimeRuleDao(),
+            clock = Clock.systemDefaultZone()
+        )
         val calendarSyncService = CalendarSyncService(context, database.calendarEventDao(), CalendarEventMapper())
         workDayRepository = WorkDayRepositoryImpl(database.workDayDao(), database.timeBlockDao(), calendarSyncService, settingsRepository)
 

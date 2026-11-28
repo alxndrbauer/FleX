@@ -19,6 +19,7 @@ import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.CheckBreakViolationUseCase
+import com.flex.domain.usecase.DayFlextimeDelta
 import com.flex.domain.usecase.DayWorkTimeResult
 import com.flex.domain.usecase.GetMonthWorkDaysUseCase
 import com.flex.domain.usecase.GetSettingsUseCase
@@ -31,6 +32,7 @@ import com.flex.support.fixedClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -91,6 +93,8 @@ class MonthViewModelWorkTimeRuleTest : BaseUnitTest() {
             )
         }
         whenever(calculateFlextime(any(), any(), anyOrNull(), any())).thenReturn(FlextimeBalance())
+        whenever(calculateFlextime.calculateDayDelta(any(), any(), any(), any()))
+            .thenReturn(DayFlextimeDelta(0L, 0L))
         whenever(calculateDayWorkTime(any())).thenReturn(DayWorkTimeResult(0, 0, 0, false))
         whenever(checkBreakViolation(any(), any())).thenReturn(BreakCheckResult(emptyList(), skipped = false))
         whenever(buildPrognosisDays(any(), any(), any(), any())).thenAnswer { inv -> inv.getArgument(1) }
@@ -103,6 +107,7 @@ class MonthViewModelWorkTimeRuleTest : BaseUnitTest() {
         getMonthWorkDays, getSettings, workDayRepository,
         settingsRepository, calculateDayWorkTime, calculateQuota, calculateFlextime, dataChangeEventBus,
         prepareExportData, exportService, checkBreakViolation, buildPrognosisDays,
+        ioDispatcher = UnconfinedTestDispatcher(),
         clock = fixedClock()
     )
 

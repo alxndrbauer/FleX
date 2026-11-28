@@ -35,7 +35,7 @@ object TimeFormatters {
         return if (omitZeroHours && h == 0L) {
             "${m}m"
         } else {
-            "${h}h ${"%02d".format(m)}m"
+            "${h}h ${"%02d".format(Locale.GERMAN, m)}m"
         }
     }
 
@@ -48,7 +48,7 @@ object TimeFormatters {
         val absM = abs(minutes)
         val h = absM / 60
         val m = absM % 60
-        return "%s%dh %02dm".format(sign, h, m)
+        return "%s%dh %02dm".format(Locale.GERMAN, sign, h, m)
     }
 
     /**
@@ -62,36 +62,38 @@ object TimeFormatters {
         val h = absM / 60
         val m = absM % 60
         return if (h > 0L) {
-            "$sign${h}h ${"%02d".format(m)}m"
+            "$sign${h}h ${"%02d".format(Locale.GERMAN, m)}m"
         } else {
             "$sign${m}m"
         }
     }
 
     /**
-     * Formats minutes as decimal hours (e.g. `"7.5 h"`).
+     * Formats minutes as decimal hours (e.g. `"7,5 h"`).
      */
-    fun formatHoursDecimal(minutes: Long): String = "%.1f h".format(minutes / 60.0)
+    fun formatHoursDecimal(minutes: Long): String = "%.1f h".format(Locale.GERMAN, minutes / 60.0)
 
     /**
-     * Formats a percentage with one decimal place (e.g. `"62.5%"`).
+     * Formats a percentage with one decimal place (e.g. `"62,5%"`).
      */
-    fun formatPercent(percent: Double): String = "%.1f%%".format(percent)
+    fun formatPercent(percent: Double): String = "%.1f%%".format(Locale.GERMAN, percent)
 
     /**
-     * Formats an integer minute duration as `"Xh"` or `"Xh Ymin"` (e.g. `"7h 48min"`, `"8h"`).
+     * Formats an integer minute duration as `"Xh"` or `"Xh Ymin"` (e.g. `"7h 48min"`, `"8h"`, `"-1h 30min"`).
      */
     fun Int.toHoursMinutes(): String {
-        val h = this / 60
-        val m = this % 60
-        return if (m == 0) "${h}h" else "${h}h ${m}min"
+        val sign = if (this < 0) "-" else ""
+        val absMinutes = abs(toLong())
+        val h = absMinutes / 60
+        val m = absMinutes % 60
+        return if (m == 0L) "$sign${h}h" else "$sign${h}h ${m}min"
     }
 
     /**
      * Formats a signed integer minute duration as `"+Xh Ymin"` or `"-Xh Ymin"`.
      */
     fun Int.toSignedHoursMinutes(): String {
-        val absMinutes = abs(this)
+        val absMinutes = abs(toLong())
         val h = absMinutes / 60
         val m = absMinutes % 60
         val sign = if (this < 0) "-" else "+"

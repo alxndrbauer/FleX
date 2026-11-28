@@ -51,10 +51,14 @@ fun QuotaRuleDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val initialYm = initialRule?.validFrom ?: currentYearMonth
-    var yearText by remember { mutableStateOf(initialYm.year.toString()) }
-    var monthText by remember { mutableStateOf(initialYm.monthValue.toString()) }
-    var percentText by remember { mutableStateOf(initialRule?.officeQuotaPercent?.toString() ?: "50") }
-    var daysText by remember { mutableStateOf(initialRule?.officeQuotaMinDays?.toString() ?: "8") }
+    var yearText by remember(initialRule, currentYearMonth) { mutableStateOf(initialYm.year.toString()) }
+    var monthText by remember(initialRule, currentYearMonth) { mutableStateOf(initialYm.monthValue.toString()) }
+    var percentText by remember(initialRule, currentYearMonth) {
+        mutableStateOf(initialRule?.officeQuotaPercent?.toString() ?: "50")
+    }
+    var daysText by remember(initialRule, currentYearMonth) {
+        mutableStateOf(initialRule?.officeQuotaMinDays?.toString() ?: "8")
+    }
 
     val parsedMonth = monthText.toIntOrNull()
     val parsedYear = yearText.toIntOrNull()

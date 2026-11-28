@@ -90,7 +90,7 @@ class ObserveYearContextUseCaseTest {
         ).first()
 
         assertThat(context.effectiveSettings.settingsYear).isEqualTo(2027)
-        assertThat(context.effectiveSettings.initialFlextimeMinutes).isGreaterThan(60)
+        assertThat(context.effectiveSettings.initialFlextimeMinutes).isEqualTo(90)
         assertThat(context.targetYearDays).containsExactly(day2027)
     }
 

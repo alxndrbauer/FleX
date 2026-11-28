@@ -15,6 +15,7 @@ import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.CalculateQuotaUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
 import com.flex.specification.fixture.September2026ExportFixture
+import com.flex.support.fixedClock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -130,7 +131,7 @@ class MonthSummarySpecificationTest {
 
         private val workDayRepository: WorkDayRepository = mock()
         private val settingsRepository: SettingsRepository = mock()
-        private val exportService = ExportService()
+        private val exportService = ExportService(fixedClock())
         private lateinit var prepareExportDataUseCase: PrepareExportDataUseCase
 
         @BeforeEach
@@ -231,7 +232,7 @@ class MonthSummarySpecificationTest {
 
             // Summenzeile verifizieren
             val summaryLine = generatedLines.last()
-            assertThat(summaryLine).isEqualTo(";;;;;;;Gesamt;;158:16;156:12;+2:04;")
+            assertThat(summaryLine).isEqualTo(";;;;;;;Gesamt;158:16;156:12;+2:04;")
 
             // Vollständiger CSV-Inhalt stimmt 1:1 überein
             assertThat(generatedCsv.trim()).isEqualTo(expectedCsv.trim())

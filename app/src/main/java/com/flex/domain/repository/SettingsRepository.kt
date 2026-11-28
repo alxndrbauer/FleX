@@ -11,18 +11,22 @@ import kotlinx.coroutines.flow.onStart
 import java.time.LocalDate
 import java.time.YearMonth
 
+@Suppress("TooManyFunctions")
 interface SettingsRepository {
     fun getSettings(): Flow<Settings>
+    suspend fun getSettingsSync(): Settings?
     suspend fun saveSettings(settings: Settings)
     fun getQuotaRules(): Flow<List<QuotaRule>>
     suspend fun saveQuotaRule(rule: QuotaRule): Long
     suspend fun deleteQuotaRule(rule: QuotaRule)
     fun getQuotaRuleForMonth(yearMonth: YearMonth, rules: List<QuotaRule>): QuotaRule?
     fun getWorkTimeRules(): Flow<List<WorkTimeRule>>
+    suspend fun getWorkTimeRulesSync(): List<WorkTimeRule>
     suspend fun saveWorkTimeRule(rule: WorkTimeRule): Long
     suspend fun deleteWorkTimeRule(rule: WorkTimeRule)
     fun getWorkTimeRuleForDate(date: LocalDate, rules: List<WorkTimeRule>): WorkTimeRule?
     fun getYearClosings(): Flow<List<YearClosing>> = flowOf(emptyList())
+    suspend fun getYearClosingsSync(): List<YearClosing>
     fun getYearClosing(year: Int): Flow<YearClosing?> = flowOf(null)
     suspend fun saveYearClosing(closing: YearClosing) {}
     suspend fun applyYearClosing(closing: YearClosing, newSettings: Settings) {

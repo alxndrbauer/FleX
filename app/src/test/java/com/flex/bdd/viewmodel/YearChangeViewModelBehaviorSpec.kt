@@ -21,6 +21,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -348,6 +349,124 @@ class YearChangeViewModelBehaviorSpec : BehaviorSpec({
 
             Then("ist der Dialog wieder ausgeblendet") {
                 viewModel.uiState.value.showDialog.shouldBeFalse()
+            }
+        }
+    }
+
+    Given("Schutz vor Doppelklicks beim Anwenden des Jahreswechsels") {
+        val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+        val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+        val getSettings = mockk<GetSettingsUseCase>()
+        val calculateFlextime = mockk<CalculateFlextimeUseCase>()
+
+        val currentYear = TestDates.FRIDAY.year
+        val settings = Settings(
+            id = 1L,
+            settingsYear = currentYear,
+            annualVacationDays = 30
+        )
+        every { getSettings() } returns flowOf(settings)
+        every { workDayRepository.getWorkDaysForYear(currentYear) } returns flowOf(emptyList())
+        every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance()
+
+        val viewModel = YearChangeViewModel(
+            workDayRepository = workDayRepository,
+            settingsRepository = settingsRepository,
+            getSettings = getSettings,
+            calculateFlextime = calculateFlextime,
+            clock = fixedClock()
+        )
+
+        When("applyYearChange doppelt aufgerufen wird während der erste Vorgang läuft") {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { settingsRepository.applyYearClosing(any(), any()) } coAnswers { gate.await() }
+
+            viewModel.applyYearChange(carryOverDays = 5, annualDays = 30)
+            val applyingDuringCall = viewModel.uiState.value.isApplying
+            viewModel.applyYearChange(carryOverDays = 5, annualDays = 30)
+            gate.complete(Unit)
+
+            Then("wird isApplying gesetzt und der zweite Aufruf ignoriert") {
+                applyingDuringCall.shouldBeTrue()
+                viewModel.uiState.value.isApplying.shouldBeFalse()
+                coVerify(exactly = 1) { settingsRepository.applyYearClosing(any(), any()) }
+            }
+        }
+    }
+
+    Given("Fehlerbehandlung und Retry beim Anwenden des Jahreswechsels") {
+        val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+        val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+        val getSettings = mockk<GetSettingsUseCase>()
+        val calculateFlextime = mockk<CalculateFlextimeUseCase>()
+
+        val currentYear = TestDates.FRIDAY.year
+        val settings = Settings(
+            id = 1L,
+            settingsYear = currentYear,
+            annualVacationDays = 30
+        )
+        every { getSettings() } returns flowOf(settings)
+        every { workDayRepository.getWorkDaysForYear(currentYear) } returns flowOf(emptyList())
+        every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance()
+
+        val viewModel = YearChangeViewModel(
+            workDayRepository = workDayRepository,
+            settingsRepository = settingsRepository,
+            getSettings = getSettings,
+            calculateFlextime = calculateFlextime,
+            clock = fixedClock()
+        )
+
+        When("applyYearClosing einen Fehler wirft und danach erneut versucht wird") {
+            coEvery {
+                settingsRepository.applyYearClosing(any(), any())
+            } throws IllegalStateException("db failure") andThen Unit
+            viewModel.openDialog()
+
+            viewModel.applyYearChange(carryOverDays = 5, annualDays = 30)
+            val applyingAfterError = viewModel.uiState.value.isApplying
+            val showDialogAfterError = viewModel.uiState.value.showDialog
+
+            viewModel.applyYearChange(carryOverDays = 5, annualDays = 30)
+
+            Then("wird isApplying zurückgesetzt, Dialog bleibt offen und Retry gelingt") {
+                applyingAfterError.shouldBeFalse()
+                showDialogAfterError.shouldBeTrue()
+                viewModel.uiState.value.isApplying.shouldBeFalse()
+                viewModel.uiState.value.showDialog.shouldBeFalse()
+                coVerify(exactly = 2) { settingsRepository.applyYearClosing(any(), any()) }
+            }
+        }
+    }
+
+    Given("ein YearChangeViewModel mit explizit injizierter Clock") {
+        val workDayRepository = mockk<WorkDayRepository>(relaxed = true)
+        val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+        val getSettings = mockk<GetSettingsUseCase>()
+        val calculateFlextime = mockk<CalculateFlextimeUseCase>()
+
+        val customDate = LocalDate.of(2028, 6, 15)
+        val settings = Settings(id = 1L, settingsYear = 2028, annualVacationDays = 30)
+        every { getSettings() } returns flowOf(settings)
+        every { workDayRepository.getWorkDaysForYear(2028) } returns flowOf(emptyList())
+        every { calculateFlextime(any(), any(), any(), any()) } returns FlextimeBalance()
+
+        val viewModel = YearChangeViewModel(
+            workDayRepository = workDayRepository,
+            settingsRepository = settingsRepository,
+            getSettings = getSettings,
+            calculateFlextime = calculateFlextime,
+            clock = fixedClock(date = customDate)
+        )
+
+        When("der Jahreswechsel für 2028 ausgelöst wird") {
+            viewModel.applyYearChange(carryOverDays = 2, annualDays = 30)
+
+            Then("nutzt das ViewModel die injizierte Clock für Jahre und confirmPlannedDaysUpTo") {
+                viewModel.uiState.value.sourceYear shouldBe 2028
+                viewModel.uiState.value.targetYear shouldBe 2029
+                coVerify { workDayRepository.confirmPlannedDaysUpTo(customDate) }
             }
         }
     }

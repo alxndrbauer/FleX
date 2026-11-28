@@ -3,6 +3,7 @@ package com.flex.ui.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,6 +17,7 @@ import com.flex.data.backup.ImportMode
 import com.flex.di.IoDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -76,18 +79,29 @@ class BackupViewModel @Inject constructor(
     private suspend fun refreshStateInternal() {
         val lastBackup = backupPreferences.lastBackupTimestamp
         val dirUriString = backupPreferences.autoBackupDirectoryUri
-        val dirUri = dirUriString?.let { Uri.parse(it) }
-        val (count, dirName) = withContext(ioDispatcher) {
-            if (dirUri != null) {
-                val docDir = DocumentFile.fromTreeUri(appContext, dirUri)
-                val backupCount = docDir
-                    ?.listFiles()
-                    ?.count { it.name?.startsWith("flex_backup_") == true && it.name?.endsWith(".json") == true }
-                    ?: 0
-                val name = docDir?.name ?: dirUri.lastPathSegment
-                backupCount to name
+        val (dirUri, count, dirName) = withContext(ioDispatcher) {
+            val parsedUri = dirUriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            if (parsedUri != null) {
+                val (backupCount, name) = runCatching {
+                    val docDir = DocumentFile.fromTreeUri(appContext, parsedUri)
+                    val found = docDir
+                        ?.listFiles()
+                        ?.count {
+                            it.name?.startsWith("flex_backup_") == true &&
+                                it.name?.endsWith(".json") == true
+                        }
+                        ?: 0
+                    val resolvedName = docDir?.name ?: parsedUri.lastPathSegment
+                    found to resolvedName
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Log.w(TAG, "Backup-Verzeichnis konnte nicht gelesen werden", error)
+                }.getOrElse {
+                    0 to parsedUri.lastPathSegment
+                }
+                Triple(parsedUri, backupCount, name)
             } else {
-                0 to null
+                Triple(null, 0, null)
             }
         }
 
@@ -122,6 +136,8 @@ class BackupViewModel @Inject constructor(
                 backupPreferences.lastBackupTimestamp = clock.millis()
                 refreshStateInternal()
                 _uiState.update { it.copy(isLoading = false, message = "Export erfolgreich") }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, message = "Export fehlgeschlagen: ${e.message}") }
             }
@@ -144,16 +160,34 @@ class BackupViewModel @Inject constructor(
             try {
                 backupRepository.importFromUri(contentResolver, uri, mode)
                 _uiState.update { it.copy(isLoading = false, message = "Import erfolgreich", pendingImportUri = null) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, message = "Import fehlgeschlagen: ${e.message}", pendingImportUri = null) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        message = "Import fehlgeschlagen: ${e.message}",
+                        pendingImportUri = null
+                    )
+                }
             }
         }
     }
 
     fun selectBackupDirectory(uri: Uri) {
-        appContext.contentResolver.takePersistableUriPermission(
-            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        )
+        runCatching {
+            appContext.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.onFailure { error ->
+            if (error is CancellationException) throw error
+            Log.w(TAG, "Persistable URI permission failed", error)
+            _uiState.update {
+                it.copy(message = "Verzeichnis konnte nicht gewählt werden: ${error.message}")
+            }
+            return
+        }
         backupPreferences.autoBackupDirectoryUri = uri.toString()
         loadState()
     }
@@ -214,29 +248,13 @@ class BackupViewModel @Inject constructor(
 
     fun runAutoBackupNow() {
         val dirUriString = backupPreferences.autoBackupDirectoryUri ?: return
-        val dirUri = Uri.parse(dirUriString)
-        val docDir = DocumentFile.fromTreeUri(appContext, dirUri) ?: return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, message = null) }
+            var createdFile: DocumentFile? = null
             try {
                 withContext(ioDispatcher) {
-                    val json = backupRepository.createBackupJson()
-                    val timestamp =
-                        LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                    val file = docDir.createFile("application/json", "flex_backup_$timestamp")
-                        ?: throw IllegalStateException("Datei konnte nicht erstellt werden")
-
-                    appContext.contentResolver.openOutputStream(file.uri)
-                        ?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                    backupPreferences.lastBackupTimestamp = clock.millis()
-
-                    val maxBackups = backupPreferences.maxLocalBackups
-                    docDir.listFiles()
-                        .filter { it.name?.startsWith("flex_backup_") == true && it.name?.endsWith(".json") == true }
-                        .sortedByDescending { it.lastModified() }
-                        .drop(maxBackups)
-                        .forEach { it.delete() }
+                    writeAutoBackupToDirectory(dirUriString) { createdFile = it }
                 }
                 refreshStateInternal()
                 _uiState.update {
@@ -245,7 +263,11 @@ class BackupViewModel @Inject constructor(
                         message = "Backup erfolgreich erstellt"
                     )
                 }
+            } catch (e: CancellationException) {
+                runCatching { createdFile?.delete() }
+                throw e
             } catch (e: Exception) {
+                runCatching { createdFile?.delete() }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -256,6 +278,37 @@ class BackupViewModel @Inject constructor(
         }
     }
 
+    private suspend fun writeAutoBackupToDirectory(
+        dirUriString: String,
+        onFileCreated: (DocumentFile) -> Unit
+    ) {
+        val dirUri = Uri.parse(dirUriString)
+        val docDir = DocumentFile.fromTreeUri(appContext, dirUri)
+            ?: throw IOException("Backup-Verzeichnis nicht verfügbar")
+        val json = backupRepository.createBackupJson()
+        val timestamp = LocalDateTime.now(clock)
+            .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+        val file = checkNotNull(docDir.createFile("application/json", "flex_backup_$timestamp")) {
+            "Datei konnte nicht erstellt werden"
+        }
+        onFileCreated(file)
+
+        val stream = appContext.contentResolver.openOutputStream(file.uri)
+            ?: throw IOException("Ausgabestream konnte nicht geöffnet werden")
+        stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+        backupPreferences.lastBackupTimestamp = clock.millis()
+
+        val maxBackups = backupPreferences.maxLocalBackups
+        docDir.listFiles()
+            .filter {
+                it.name?.startsWith("flex_backup_") == true &&
+                    it.name?.endsWith(".json") == true
+            }
+            .sortedByDescending { it.lastModified() }
+            .drop(maxBackups)
+            .forEach { it.delete() }
+    }
+
     fun setMaxLocalBackups(count: Int) {
         backupPreferences.maxLocalBackups = count
         _uiState.update { it.copy(maxLocalBackups = count) }
@@ -263,5 +316,9 @@ class BackupViewModel @Inject constructor(
 
     fun clearMessage() {
         _uiState.update { it.copy(message = null) }
+    }
+
+    private companion object {
+        const val TAG = "BackupViewModel"
     }
 }

@@ -130,7 +130,8 @@ fun SettingsScreenDialogs(
             onSave = { h, m ->
                 onUpdateSettings(settings.copy(dailyWorkMinutes = h * 60 + m))
                 onDismiss()
-            }
+            },
+            maxHours = 24
         )
         SettingsDialogType.MONTHLY_WORK_TIME -> WorkTimeDialog(
             title = "Monatssoll",
@@ -140,7 +141,8 @@ fun SettingsScreenDialogs(
             onSave = { h, m ->
                 onUpdateSettings(settings.copy(monthlyWorkMinutes = h * 60 + m))
                 onDismiss()
-            }
+            },
+            maxHours = 744
         )
         SettingsDialogType.DEFAULT_START_TIME -> TimePickerDialog(
             title = "Standard-Startzeit",

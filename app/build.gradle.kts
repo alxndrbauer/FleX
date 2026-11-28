@@ -230,7 +230,7 @@ tasks.register("checkTestWallClock") {
     group = "verification"
     description = "Fails when unit tests read the system clock directly."
     val testSources = fileTree("src/test") { include("**/*.kt") }
-    val clockPattern = Regex("""(LocalDate|LocalTime|YearMonth|LocalDateTime)\.now\(\)""")
+    val clockPattern = Regex("""(LocalDate|LocalTime|YearMonth|LocalDateTime|ZonedDateTime|OffsetDateTime|OffsetTime|Year|Instant)\.now\(\)|System\.currentTimeMillis\(\)""")
     inputs.files(testSources)
     doLast {
         val offenders = testSources.filter { clockPattern.containsMatchIn(it.readText()) }
@@ -245,7 +245,7 @@ tasks.register("checkMainWallClock") {
     group = "verification"
     description = "Fails when production code reads the system clock directly outside allowlisted files."
     val mainSources = fileTree("src/main/java") { include("**/*.kt") }
-    val clockPattern = Regex("""(LocalDate|LocalTime|YearMonth|LocalDateTime|Year|Instant)\.now\(\)|System\.currentTimeMillis\(\)""")
+    val clockPattern = Regex("""(LocalDate|LocalTime|YearMonth|LocalDateTime|ZonedDateTime|OffsetDateTime|OffsetTime|Year|Instant)\.now\(\)|System\.currentTimeMillis\(\)""")
     val allowlist = setOf(
         "src/main/java/com/flex/di/AppModule.kt"
     )

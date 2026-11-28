@@ -2,6 +2,7 @@ package com.flex.domain.usecase
 
 import com.flex.domain.model.AutoClockInPlannedDaySnapshot
 import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
@@ -20,6 +21,11 @@ class AutoClockInUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(): Long? {
         val today = LocalDate.now(clock)
+        if (PublicHolidays.isHoliday(today)) return null
+        return clockInOnWorkday(today)
+    }
+
+    private suspend fun clockInOnWorkday(today: LocalDate): Long? {
         val existingDay = workDayRepository.getWorkDay(today).first()
         if (existingDay?.timeBlocks?.any { it.endTime == null } == true) return null
 

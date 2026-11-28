@@ -1,6 +1,7 @@
 package com.flex.domain.usecase
 
 import com.flex.domain.model.DayType
+import com.flex.domain.model.PublicHolidays
 import com.flex.domain.model.TimeBlock
 import com.flex.domain.model.WorkDay
 import com.flex.domain.model.WorkLocation
@@ -19,6 +20,11 @@ class ClockInUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(locationOverride: WorkLocation? = null): Boolean {
         val today = LocalDate.now(clock)
+        if (PublicHolidays.isHoliday(today)) return false
+        return clockInOnWorkday(today, locationOverride)
+    }
+
+    private suspend fun clockInOnWorkday(today: LocalDate, locationOverride: WorkLocation?): Boolean {
         val existingDay = workDayRepository.getWorkDay(today).first()
         if (existingDay?.timeBlocks?.any { it.endTime == null } == true) return false
 

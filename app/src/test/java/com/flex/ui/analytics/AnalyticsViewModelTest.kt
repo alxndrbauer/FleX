@@ -20,6 +20,7 @@ import com.flex.support.TestDates
 import com.flex.support.fixedClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -97,6 +98,25 @@ class AnalyticsViewModelTest : BaseUnitTest() {
         // Then: State should have current YearMonth
         assertThat(viewModel.uiState.value.timeRange)
             .isEqualTo(TimeRange.Month(YearMonth.from(TestDates.FRIDAY)))
+    }
+
+    @Test
+    fun `initial uiState before emissions uses clock date instead of hardcoded 2026`() = runTest {
+        whenever(getSettingsUseCase()).thenReturn(MutableSharedFlow())
+        val clock2027 = fixedClock(date = LocalDate.of(2027, 3, 15))
+
+        viewModel = AnalyticsViewModel(
+            workDayRepository,
+            getSettingsUseCase,
+            settingsRepository,
+            calculateAnalyticsUseCase,
+            clock = clock2027
+        )
+
+        assertThat(viewModel.uiState.value.timeRange)
+            .isEqualTo(TimeRange.Month(YearMonth.of(2027, 3)))
+        assertThat(viewModel.uiState.value.today)
+            .isEqualTo(LocalDate.of(2027, 3, 15))
     }
 
     @Test

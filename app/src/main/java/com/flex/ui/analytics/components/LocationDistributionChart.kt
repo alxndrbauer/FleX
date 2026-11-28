@@ -17,6 +17,10 @@ import androidx.compose.ui.unit.dp
 import com.flex.domain.model.LocationDistribution
 import com.flex.ui.theme.HomeOfficeColor
 import com.flex.ui.theme.OfficeColor
+import java.util.Locale
+
+private const val MINUTES_PER_HOUR = 60L
+private const val FULL_PERCENT = 100.0
 
 @Composable
 fun LocationDistributionChart(
@@ -25,15 +29,10 @@ fun LocationDistributionChart(
 ) {
     val totalMinutes = distribution.officeMinutes + distribution.homeOfficeMinutes
 
-    if (totalMinutes == 0L) {
+    if (totalMinutes <= 0L) {
         ChartEmptyState(modifier = modifier, textAlign = TextAlign.Start)
         return
     }
-
-    val officeHours = distribution.officeMinutes / 60
-    val officeMins = distribution.officeMinutes % 60
-    val hoHours = distribution.homeOfficeMinutes / 60
-    val hoMins = distribution.homeOfficeMinutes % 60
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -51,14 +50,17 @@ fun LocationDistributionChart(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "${officeHours}h ${officeMins}m (${String.format("%.1f", distribution.officePercent)}%)",
+                text = formatLocationDurationWithPercent(
+                    distribution.officeMinutes,
+                    distribution.officePercent
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = OfficeColor
             )
         }
         LinearProgressIndicator(
-            progress = { (distribution.officePercent / 100.0).toFloat() },
+            progress = { locationPercentProgress(distribution.officePercent) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(12.dp),
@@ -78,14 +80,17 @@ fun LocationDistributionChart(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "${hoHours}h ${hoMins}m (${String.format("%.1f", distribution.homeOfficePercent)}%)",
+                text = formatLocationDurationWithPercent(
+                    distribution.homeOfficeMinutes,
+                    distribution.homeOfficePercent
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = HomeOfficeColor
             )
         }
         LinearProgressIndicator(
-            progress = { (distribution.homeOfficePercent / 100.0).toFloat() },
+            progress = { locationPercentProgress(distribution.homeOfficePercent) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(12.dp),
@@ -93,4 +98,15 @@ fun LocationDistributionChart(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
     }
+}
+
+internal fun formatLocationDurationWithPercent(minutes: Long, percent: Double): String {
+    val hours = minutes / MINUTES_PER_HOUR
+    val mins = minutes % MINUTES_PER_HOUR
+    return "${hours}h ${mins}m (${String.format(Locale.GERMAN, "%.1f", percent)}%)"
+}
+
+internal fun locationPercentProgress(percent: Double): Float {
+    if (percent.isNaN()) return 0f
+    return (percent / FULL_PERCENT).toFloat().coerceIn(0f, 1f)
 }

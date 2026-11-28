@@ -89,11 +89,15 @@ class WorkTimerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val isPaused = pausePreferences.isPaused
-        Log.d("WorkTimerService", "onStartCommand: action=${intent?.action}, isPaused=$isPaused, pauseStartTime=${pausePreferences.pauseStartTime}")
+        val pauseState = prepareStartCommandPauseState(pausePreferences)
+        val isPaused = pauseState.isPaused
+        Log.d(
+            "WorkTimerService",
+            "onStartCommand: action=${intent?.action}, isPaused=$isPaused, pauseStartTime=${pauseState.pauseStartTime}"
+        )
         startForeground(
             NOTIF_ID,
-            notificationBuilder.buildInitialForegroundNotification(isPaused, pausePreferences.pauseStartTime)
+            notificationBuilder.buildInitialForegroundNotification(isPaused, pauseState.pauseStartTime)
         )
 
         if (intent?.action == ACTION_UPDATE && timerJob?.isActive == true) {
@@ -108,10 +112,7 @@ class WorkTimerService : Service() {
             val currentDate = MutableStateFlow(LocalDate.now(clock))
             val tickerFlow = flow {
                 while (true) {
-                    val today = LocalDate.now(clock)
-                    if (currentDate.value != today) {
-                        currentDate.value = today
-                    }
+                    refreshDateAndPauseState(clock, currentDate, pausePreferences)
                     emit(Unit)
                     delay(60_000L)
                 }
@@ -129,10 +130,11 @@ class WorkTimerService : Service() {
                     val now = LocalTime.now(clock)
                     val allBlocks = workDay?.timeBlocks ?: emptyList()
                     val runningBlock = allBlocks.find { it.endTime == null }
-                    val currentPaused = pausePreferences.isPaused
+                    val collectAction = resolveTimerCollectAction(workDay, pausePreferences, calculateDayWorkTime)
+                    val currentPaused = collectAction is TimerCollectAction.Paused
                     Log.d("WorkTimerService", "collect: runningBlock=$runningBlock, isPaused=$currentPaused, allBlocksCount=${allBlocks.size}")
 
-                    if (runningBlock == null && !currentPaused) {
+                    if (collectAction is TimerCollectAction.StopService) {
                         Log.d("WorkTimerService", "STOPPING foreground service! runningBlock=null, isPaused=false")
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         try {
@@ -243,16 +245,13 @@ class WorkTimerService : Service() {
                             progressMax = progressMax
                         )
                     } else {
-                        // Running in Pause mode
-                        val workTimeResult = calculateDayWorkTime(allBlocks)
-                        val netMinutes = workTimeResult.netMinutes
-                        val lastLocation = allBlocks.lastOrNull()?.location ?: workDay?.location ?: WorkLocation.OFFICE
-
+                        val pausedAction = collectAction as TimerCollectAction.Paused
                         notificationBuilder.buildPauseNotification(
                             pauseStartTime = pausePreferences.pauseStartTime,
-                            netMinutes = netMinutes,
+                            netMinutes = pausedAction.netMinutes,
                             targetMinutes = targetMinutes,
-                            location = lastLocation
+                            location = pausedAction.location,
+                            isBusinessTrip = pausedAction.isBusinessTrip
                         )
                     }
 

@@ -133,14 +133,24 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
                     contentAlignment = Alignment.Center
                 ) {
                     val tileSpec = resolveCompactTileSpec(state)
+                    val isHolidayDisabled = state.isHoliday && !state.isClockRunning && !state.isPaused
                     val tileAction = when {
                         state.isClockRunning || state.isPaused -> pauseAction
+                        isHolidayDisabled -> null
                         else -> officeAction
+                    }
+                    val clickModifier = if (tileAction != null) {
+                        GlanceModifier.clickable(tileAction)
+                    } else {
+                        GlanceModifier
                     }
                     val (bg, fg) = when (tileSpec.colorRole) {
                         ActionButtonColorRole.PRIMARY -> GlanceTheme.colors.primary to GlanceTheme.colors.onPrimary
-                        ActionButtonColorRole.SECONDARY -> GlanceTheme.colors.secondary to GlanceTheme.colors.onSecondary
+                        ActionButtonColorRole.SECONDARY ->
+                            GlanceTheme.colors.secondary to GlanceTheme.colors.onSecondary
                         ActionButtonColorRole.TERTIARY -> GlanceTheme.colors.tertiary to GlanceTheme.colors.onTertiary
+                        ActionButtonColorRole.DISABLED ->
+                            GlanceTheme.colors.surfaceVariant to GlanceTheme.colors.outline
                         else -> GlanceTheme.colors.surfaceVariant to GlanceTheme.colors.onSurfaceVariant
                     }
 
@@ -149,7 +159,7 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
                             .fillMaxSize()
                             .cornerRadius(14.dp)
                             .background(bg)
-                            .clickable(tileAction)
+                            .then(clickModifier)
                             .padding(4.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -676,6 +686,11 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
                 label = "Weiter",
                 colorRole = ActionButtonColorRole.TERTIARY
             )
+            state.isHoliday -> CompactTileSpec(
+                iconRes = R.drawable.ic_widget_dot,
+                label = "Feiertag",
+                colorRole = ActionButtonColorRole.DISABLED
+            )
             else -> CompactTileSpec(
                 iconRes = R.drawable.ic_widget_office,
                 label = "Büro",
@@ -691,6 +706,7 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
                 icon to text
             }
             state.isPaused -> R.drawable.ic_widget_pause to "Pause"
+            state.isHoliday -> R.drawable.ic_widget_dot to "Feiertag"
             else -> R.drawable.ic_notification to "FleX"
         }
 
@@ -769,6 +785,7 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
             val isOfficeActive = state.isClockRunning && !state.isPaused && state.currentLocation == WorkLocation.OFFICE
             val isHomeActive = state.isClockRunning && !state.isPaused && state.currentLocation == WorkLocation.HOME_OFFICE
             val isClockedOut = !state.isClockRunning && !state.isPaused
+            val canClockIn = !(state.isHoliday && isClockedOut)
 
             val fullList = listOf(
                 QuickActionButtonSpec(
@@ -776,14 +793,14 @@ class FlexQuickActionsWidget : GlanceAppWidget() {
                     iconRes = R.drawable.ic_widget_office,
                     label = "Büro",
                     isLead = isOfficeActive,
-                    isEnabled = true
+                    isEnabled = canClockIn
                 ),
                 QuickActionButtonSpec(
                     type = QuickActionType.HOME_OFFICE,
                     iconRes = R.drawable.ic_widget_home,
                     label = homeLabel,
                     isLead = isHomeActive,
-                    isEnabled = true
+                    isEnabled = canClockIn
                 ),
                 QuickActionButtonSpec(
                     type = if (state.isPaused) QuickActionType.RESUME else QuickActionType.PAUSE,

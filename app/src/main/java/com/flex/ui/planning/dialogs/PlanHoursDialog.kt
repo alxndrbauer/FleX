@@ -43,8 +43,8 @@ fun PlanHoursDialog(
     onConfirm: (Int) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    var hours by remember { mutableStateOf(initialHours.toString()) }
-    var minutes by remember { mutableStateOf(initialMinutes.toString()) }
+    var hours by remember(date, initialHours, initialMinutes) { mutableStateOf(initialHours.toString()) }
+    var minutes by remember(date, initialHours, initialMinutes) { mutableStateOf(initialMinutes.toString()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

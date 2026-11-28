@@ -44,9 +44,9 @@ fun VacationDialog(
     onDismiss: () -> Unit,
     onSave: (Int, Int, Int) -> Unit
 ) {
-    var annualText by remember { mutableStateOf(annual.toString()) }
-    var carryOverText by remember { mutableStateOf(carryOver.toString()) }
-    var specialText by remember { mutableStateOf(special.toString()) }
+    var annualText by remember(annual) { mutableStateOf(annual.toString()) }
+    var carryOverText by remember(carryOver) { mutableStateOf(carryOver.toString()) }
+    var specialText by remember(special) { mutableStateOf(special.toString()) }
     val haptic = LocalHapticFeedback.current
 
     val parsedAnnual = annualText.toIntOrNull() ?: 0

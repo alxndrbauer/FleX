@@ -17,6 +17,7 @@ import com.flex.domain.usecase.BuildPrognosisDaysUseCase
 import com.flex.domain.usecase.CalculateDayWorkTimeUseCase
 import com.flex.domain.usecase.CalculateFlextimeUseCase
 import com.flex.domain.usecase.PrepareExportDataUseCase
+import com.flex.support.fixedClock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
@@ -392,7 +393,7 @@ class WorkTimeModelSpecificationTest {
 
             val workDayRepository: WorkDayRepository = mock()
             val settingsRepository: SettingsRepository = mock()
-            val exportService = ExportService()
+            val exportService = ExportService(fixedClock())
 
             whenever(workDayRepository.getWorkDaysForMonth(YearMonth.of(2026, 9)))
                 .thenReturn(flowOf(listOf(day1, day2)))

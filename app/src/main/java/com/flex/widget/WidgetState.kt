@@ -18,6 +18,7 @@ data class WidgetState(
     val isQuotaMet: Boolean = false,
     val projectedEndTime: LocalTime? = null,
     val breakMinutesToday: Long = 0L,
-    val today: LocalDate = LocalDate.of(2026, 1, 1)
+    val today: LocalDate = LocalDate.of(2026, 1, 1),
+    val isHoliday: Boolean = false
 )
 

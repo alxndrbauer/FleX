@@ -2,6 +2,7 @@ package com.flex.ui.about
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
@@ -40,10 +41,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import java.io.IOException
+import java.io.InputStream
 
-private data class ChangelogSection(val version: String, val date: String, val groups: Map<String, List<String>>)
+private const val TAG = "AboutScreen"
+private const val MAX_CHANGELOG_SECTIONS = 3
 
-private fun parseChangelog(content: String): List<ChangelogSection> {
+internal data class ChangelogSection(val version: String, val date: String, val groups: Map<String, List<String>>)
+
+internal fun parseChangelog(content: String): List<ChangelogSection> {
     val sections = content.split(Regex("(?m)^## ")).drop(1)
     return sections.mapNotNull { section ->
         val lines = section.lines()
@@ -68,6 +74,15 @@ private fun parseChangelog(content: String): List<ChangelogSection> {
     }
 }
 
+internal fun loadChangelogSections(openChangelog: () -> InputStream): List<ChangelogSection> =
+    try {
+        val content = openChangelog().bufferedReader().use { it.readText() }
+        parseChangelog(content).take(MAX_CHANGELOG_SECTIONS)
+    } catch (e: IOException) {
+        Log.w(TAG, "Failed to load changelog", e)
+        emptyList()
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(onNavigateBack: () -> Unit) {
@@ -76,12 +91,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
         .getPackageInfo(context.packageName, 0).versionName ?: "–"
 
     val changelogSections = remember {
-        try {
-            val content = context.assets.open("changelog.md").bufferedReader().readText()
-            parseChangelog(content).take(3)
-        } catch (e: Exception) {
-            emptyList()
-        }
+        loadChangelogSections { context.assets.open("changelog.md") }
     }
 
     Scaffold(
