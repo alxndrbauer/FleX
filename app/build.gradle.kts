@@ -14,8 +14,8 @@ android {
         applicationId = "com.flex"
         minSdk = 33
         targetSdk = 37
-        versionCode = 31
-        versionName = "2.1.0-beta.1"
+        versionCode = 32
+        versionName = "2.1.0"
 
         val updateManifestUrl = providers.gradleProperty("flexUpdateManifestUrl")
             .getOrElse("https://gist.githubusercontent.com/alxndrbauer/1eddf47c2c689bdc8b27ca2ef7395b02/raw/version.json")
