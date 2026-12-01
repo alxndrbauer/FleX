@@ -48,7 +48,8 @@ Für komplexe Aufgaben wird folgende Strategie verwendet:
 - `git push` → **niemals ausführen** – der User pusht immer selbst
 
 ### 4. Verifikation
-- Unit Tests: `./gradlew testDebugUnitTest`
+- Detekt: `./gradlew detekt --no-daemon`
+- Unit Tests & Wall-Clock-Checks: `./gradlew testDebugUnitTest checkTestWallClock checkMainWallClock --no-daemon`
 - Android Tests kompilieren: `./gradlew compileDebugAndroidTestKotlin`
 - Debug Build: `./gradlew assembleDebug`
 
@@ -60,7 +61,7 @@ Für komplexe Aufgaben wird folgende Strategie verwendet:
 - **Architecture:** MVVM + Clean Architecture
 - **Database:** Room 2.8.5
 - **DI:** Hilt 2.60.1
-- **Build:** Gradle 9.8.2, AGP 9.5.0
+- **Build:** Gradle 9.9.3, AGP 9.5.3, `compileSdk` 37.1 (`minorApiLevel = 1`)
 - **Version Catalog:** `gradle/libs.versions.toml`
 
 ### Key Patterns
@@ -73,7 +74,7 @@ Für komplexe Aufgaben wird folgende Strategie verwendet:
 - Debug: `./gradlew assembleDebug`
 - Release: `./gradlew assembleRelease` (signiert mit Keystore)
 - PR-Check (`.github/workflows/pr-check.yml`): Unit Tests und Debug-Build
-- Build-Workflow (`.github/workflows/build.yml`): path-gefilterter Push zu `main`, Unit Tests und Release-APK als Artifact
+- Build-Workflow (`.github/workflows/build.yml`): path-gefilterter Push zu `main`, Detekt, Unit Tests + Wall-Clock-Checks und Release-APK als Artifact
 - GitHub Release (`.github/workflows/release.yml`): nur bei `v*`-Tag oder manuellem Workflow-Start
 
 ### Beta-Releases
@@ -94,6 +95,7 @@ Beta-Updates sind in der App opt-in (Einstellungen → Info → Beta-Updates, ge
 
 Wichtig:
 - `UpdateChecker` bietet nur Versionen mit höherer `versionCode` an. Eine zu niedrige Beta-`versionCode` wird nie ausgeliefert.
+- `UpdateChecker` akzeptiert im Release ausschließlich `downloadUrl`-Werte mit Präfix `https://github.com/alxndrbauer/FleX/` (`http://127.0.0.1:` / `http://localhost:` nur in Debug-Builds).
 - Bei aktivem Beta-Opt-in gewinnt die höchste `versionCode`; eine neuere stabile Version hat Vorrang vor einer älteren Beta.
 - `app/src/main/assets/changelog.md` wird in CI von git-cliff aus Conventional Commits erzeugt und nicht manuell gepflegt.
 - Lokaler Test des Update-Flows:
@@ -149,6 +151,14 @@ fix(ui): Delete button now appears in month view dialog
 - **Niemals `git push` ausführen** – der User pusht immer selbst
 - Bei neuen Room-Feldern: immer Migration hinzufügen + DB-Version erhöhen
 - Bei Konstruktor-Änderungen: alle Aufrufe in androidTest prüfen
+- **Gradle-Wrapper-Updates:** Nach `./gradlew wrapper --gradle-version <version>` immer ein zweites `./gradlew wrapper --no-daemon` ausführen, damit auch `gradle/wrapper/gradle-wrapper.jar` auf die neue Version aktualisiert wird.
+- **Detekt Baseline & `@OptIn`:** Kein `@OptIn(...)` direkt an `@Composable`-Funktionen setzen, die in `config/detekt/baseline.xml` stehen (ändert die Signatur für das Baseline-Matching); stattdessen `@file:OptIn(...)` verwenden.
+- **Material 3 / Compose (BOM 2026.11.01+) & Test-Warnungen:**
+  - `ListItem` mit trailing `content`-Lambda statt `headlineContent = { ... }` verwenden.
+  - `rememberBottomSheetState(initialValue = SheetValue.Hidden, ...)` statt `rememberModalBottomSheetState(...)`.
+  - `rememberSliderState(...)` + `Slider(state = ...)` statt `Slider(value = ...)`.
+  - In `androidTest/` `androidx.compose.ui.test.junit4.v2.createComposeRule` verwenden.
+  - In Unit Tests typisierte `slot<...>()` (MockK) bzw. `invocation.getArgument<T>(...)` (Mockito) statt `as`-Casts nutzen.
 
 ❌ **DON'T**
 - Automatische Commits erstellen (`git commit` ist verboten, außer der User verlangt ausdrücklich die Erstellung eines Commits)
