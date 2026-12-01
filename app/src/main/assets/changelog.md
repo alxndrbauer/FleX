@@ -10,6 +10,10 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/) 
 
 - Migrate deprecated Compose Material 3 APIs and fix test warnings
 
+### Bugfixes
+
+- Restrict update download URLs to GitHub repo and tune CodeQL config
+
 ## [2.1.0] - 2026-11-30
 
 ### Features

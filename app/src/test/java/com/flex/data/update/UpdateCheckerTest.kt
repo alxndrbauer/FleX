@@ -104,14 +104,38 @@ class UpdateCheckerTest {
 
     @Test
     fun `legacy manifest without beta field stays compatible`() {
+        val url = "https://github.com/alxndrbauer/FleX/releases/download/v2.0.3/flex.apk"
         val update = UpdateChecker.selectUpdate(
-            """{"versionCode": 25, "versionName": "2.0.3", "downloadUrl": "https://github.com/x/flex.apk"}""",
+            """{"versionCode": 25, "versionName": "2.0.3", "downloadUrl": "$url"}""",
             currentVersionCode = 24,
             includeBeta = true
         )
 
         assertThat(update?.versionCode).isEqualTo(25)
         assertThat(update?.isBeta).isFalse()
+    }
+
+    @Test
+    fun `untrusted download host is rejected`() {
+        val update = UpdateChecker.selectUpdate(
+            """{"versionCode": 25, "versionName": "2.0.3", "downloadUrl": "https://evil.example/flex.apk"}""",
+            currentVersionCode = 24,
+            includeBeta = true
+        )
+
+        assertThat(update).isNull()
+    }
+
+    @Test
+    fun `non-https github download url is rejected`() {
+        val url = "http://github.com/alxndrbauer/FleX/releases/download/v2.0.3/flex.apk"
+        val update = UpdateChecker.selectUpdate(
+            """{"versionCode": 25, "versionName": "2.0.3", "downloadUrl": "$url"}""",
+            currentVersionCode = 24,
+            includeBeta = true
+        )
+
+        assertThat(update).isNull()
     }
 
     @Test

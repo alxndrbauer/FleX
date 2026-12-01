@@ -8,3 +8,9 @@ query-filters:
       id:
         - java/field-masks-super-field
         - java/local-variable-is-never-read
+        # UpdateChecker reads a public GitHub Gist manifest (GitHub/Fastly CDN rotates certificates;
+        # APK integrity is enforced by Android release keystore signature verification).
+        - java/android/missing-certificate-pinning
+        # Intentional API-level fallbacks annotated with @Suppress("DEPRECATION");
+        # Kotlin compiler already reports real deprecations.
+        - java/deprecated-call

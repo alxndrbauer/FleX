@@ -30,6 +30,7 @@ private data class UpdateManifest(
 
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
+    private const val ALLOWED_DOWNLOAD_PREFIX = "https://github.com/alxndrbauer/FleX/"
     private val manifestUrl: String = BuildConfig.UPDATE_MANIFEST_URL
 
     suspend fun checkForUpdate(
@@ -75,8 +76,15 @@ object UpdateChecker {
             .maxByOrNull { it.versionCode }
     }
 
+    internal fun isAllowedDownloadUrl(
+        url: String,
+        allowLocalHttp: Boolean = BuildConfig.DEBUG
+    ): Boolean =
+        url.startsWith(ALLOWED_DOWNLOAD_PREFIX) ||
+            (allowLocalHttp && (url.startsWith("http://127.0.0.1:") || url.startsWith("http://localhost:")))
+
     private fun UpdateManifest.stableUpdate(): UpdateInfo? {
-        if (versionCode <= 0 || versionName.isBlank() || downloadUrl.isBlank()) return null
+        if (versionCode <= 0 || versionName.isBlank() || !isAllowedDownloadUrl(downloadUrl)) return null
         return UpdateInfo(
             versionCode = versionCode,
             versionName = versionName,
@@ -87,5 +95,5 @@ object UpdateChecker {
     }
 
     private fun UpdateInfo.isPublishable(): Boolean =
-        versionCode > 0 && versionName.isNotBlank() && downloadUrl.isNotBlank()
+        versionCode > 0 && versionName.isNotBlank() && isAllowedDownloadUrl(downloadUrl)
 }
