@@ -458,7 +458,7 @@ class HomeViewModelTest : BaseUnitTest() {
             totalMinutes = 160
         )
         whenever(calculateFlextime(any(), any(), any(), any())).thenAnswer { invocation ->
-            val days = invocation.arguments[0] as List<WorkDay>
+            val days = invocation.getArgument<List<WorkDay>>(0)
             if (days.size == 1 && days[0].date == yesterday) baseFlextime else overallFlextime
         }
 
@@ -485,7 +485,7 @@ class HomeViewModelTest : BaseUnitTest() {
         val overallFlextime = FlextimeBalance(totalMinutes = 200)
 
         whenever(calculateFlextime(any(), any(), any(), any())).thenAnswer { invocation ->
-            val days = invocation.arguments[0] as List<WorkDay>
+            val days = invocation.getArgument<List<WorkDay>>(0)
             when {
                 days.size == 1 && days[0].date == twoDaysAgo -> baseForYesterday
                 days.size == 2 && days.any { it.date == yesterday } -> throughYesterday

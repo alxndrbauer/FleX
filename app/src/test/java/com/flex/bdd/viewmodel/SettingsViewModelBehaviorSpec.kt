@@ -406,11 +406,11 @@ class SettingsViewModelBehaviorSpec : BehaviorSpec({
         coEvery { settingsRepository.saveSettings(capture(savedSettingsSlot)) } returns Unit
 
         When("Geofencing erfolgreich aktiviert und registriert wird") {
+            val onSuccessSlot = slot<() -> Unit>()
             every {
-                geofenceManager.registerGeofence(any(), any(), any(), any(), any(), any(), any())
+                geofenceManager.registerGeofence(any(), any(), any(), any(), any(), capture(onSuccessSlot), any())
             } answers {
-                val onSuccess = invocation.args[5] as () -> Unit
-                onSuccess()
+                onSuccessSlot.captured()
             }
 
             val viewModel = createViewModel(
@@ -456,11 +456,11 @@ class SettingsViewModelBehaviorSpec : BehaviorSpec({
         }
 
         When("die Geofence-Registrierung fehlschlägt") {
+            val onFailureSlot = slot<(Exception) -> Unit>()
             every {
-                geofenceManager.registerGeofence(any(), any(), any(), any(), any(), any(), any())
+                geofenceManager.registerGeofence(any(), any(), any(), any(), any(), any(), capture(onFailureSlot))
             } answers {
-                val onFailure = invocation.args[6] as (Exception) -> Unit
-                onFailure(RuntimeException("Play Services unavailable"))
+                onFailureSlot.captured(RuntimeException("Play Services unavailable"))
             }
 
             val viewModel = createViewModel(

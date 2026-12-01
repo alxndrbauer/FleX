@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.flex.ui.settings.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,7 +49,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -384,14 +389,26 @@ fun GeofenceRadiusCard(
                 }
             }
 
-            Slider(
+            val sliderState = rememberSliderState(
                 value = currentRadiusFloat,
-                onValueChange = { onRadiusChange(it.toInt().toString()) },
+                steps = 18,
+                trackRange = 50f..1000f
+            )
+            LaunchedEffect(currentRadiusFloat) {
+                if (sliderState.value != currentRadiusFloat) {
+                    sliderState.value = currentRadiusFloat
+                }
+            }
+
+            Slider(
+                state = sliderState,
+                onValueChange = {
+                    sliderState.value = it
+                    onRadiusChange(it.toInt().toString())
+                },
                 onValueChangeFinished = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
-                valueRange = 50f..1000f,
-                steps = 18,
                 modifier = Modifier.fillMaxWidth()
             )
 

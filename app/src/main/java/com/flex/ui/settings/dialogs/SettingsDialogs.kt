@@ -323,7 +323,6 @@ fun FederalStateDialog(
             LazyColumn {
                 items(FederalState.entries) { state ->
                     ListItem(
-                        headlineContent = { Text(state.displayName) },
                         modifier = Modifier.clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(state)
@@ -337,7 +336,9 @@ fun FederalStateDialog(
                                 )
                             }
                         }
-                    )
+                    ) {
+                        Text(state.displayName)
+                    }
                 }
             }
         },

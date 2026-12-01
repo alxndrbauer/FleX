@@ -250,7 +250,6 @@ fun CalendarSettingsScreen(
             SettingsSectionHeader("Gerätekalender & Sync", Icons.Default.Sync, MaterialTheme.colorScheme.primary)
             SettingsGroup {
                 ListItem(
-                    headlineContent = { Text("Mit Gerätekalender synchronisieren") },
                     supportingContent = {
                         if (settings.calendarSyncEnabled && settings.calendarId != -1L) {
                             val cal = availableCalendars.find { it.id == settings.calendarId }
@@ -300,12 +299,13 @@ fun CalendarSettingsScreen(
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                )
+                ) {
+                    Text("Mit Gerätekalender synchronisieren")
+                }
 
                 if (settings.calendarSyncEnabled) {
                     SettingsGroupDivider()
                     ListItem(
-                        headlineContent = { Text("Kalender wechseln") },
                         supportingContent = {
                             val activeCal = availableCalendars.find { it.id == settings.calendarId }
                             Text(activeCal?.displayName ?: "Anderen Kalender auswählen")
@@ -334,10 +334,11 @@ fun CalendarSettingsScreen(
                                 )
                             }
                         }
-                    )
+                    ) {
+                        Text("Kalender wechseln")
+                    }
                     SettingsGroupDivider()
                     ListItem(
-                        headlineContent = { Text("Synchronisierte Typen") },
                         supportingContent = { Text(formatSyncTypesSummary(settings.calendarSyncTypes)) },
                         leadingContent = {
                             SettingsIcon(
@@ -352,7 +353,9 @@ fun CalendarSettingsScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showCalendarTypesDialog = true
                         }
-                    )
+                    ) {
+                        Text("Synchronisierte Typen")
+                    }
                     SettingsGroupDivider()
                     var prefixText by remember(settings.calendarEventPrefix) {
                         mutableStateOf(settings.calendarEventPrefix)
@@ -377,7 +380,6 @@ fun CalendarSettingsScreen(
                     }
 
                     ListItem(
-                        headlineContent = { Text("Präfix für Kalendertitel") },
                         supportingContent = {
                             OutlinedTextField(
                                 value = prefixText,
@@ -428,10 +430,11 @@ fun CalendarSettingsScreen(
                             )
                         },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                    )
+                    ) {
+                        Text("Präfix für Kalendertitel")
+                    }
                     SettingsGroupDivider()
                     ListItem(
-                        headlineContent = { Text("Keine Erinnerungen") },
                         supportingContent = {
                             Text("Entfernt automatische Alarme aus synchronisierten Terminen")
                         },
@@ -460,7 +463,9 @@ fun CalendarSettingsScreen(
                             )
                         },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                    )
+                    ) {
+                        Text("Keine Erinnerungen")
+                    }
                 }
             }
 
@@ -469,7 +474,6 @@ fun CalendarSettingsScreen(
                 SettingsSectionHeader("Wartung & Aktionen", Icons.Default.DeleteSweep, MaterialTheme.colorScheme.tertiary)
                 SettingsGroup {
                     ListItem(
-                        headlineContent = { Text("Alle synchronisieren") },
                         supportingContent = { Text("Vorhandene Einträge jetzt einmalig übertragen") },
                         leadingContent = {
                             SettingsIcon(
@@ -484,10 +488,11 @@ fun CalendarSettingsScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showSyncRangeDialog = true
                         }
-                    )
+                    ) {
+                        Text("Alle synchronisieren")
+                    }
                     SettingsGroupDivider()
                     ListItem(
-                        headlineContent = { Text("Verwaiste Mappings bereinigen") },
                         supportingContent = { Text("Verknüpfungen zu gelöschten Einträgen entfernen") },
                         leadingContent = {
                             SettingsIcon(
@@ -511,7 +516,9 @@ fun CalendarSettingsScreen(
                                 }
                             }
                         }
-                    )
+                    ) {
+                        Text("Verwaiste Mappings bereinigen")
+                    }
                 }
             }
 
@@ -519,7 +526,6 @@ fun CalendarSettingsScreen(
             SettingsSectionHeader("Export & Teilen", Icons.Default.IosShare, MaterialTheme.colorScheme.secondary)
             SettingsGroup {
                 ListItem(
-                    headlineContent = { Text("Als .ics exportieren") },
                     supportingContent = { Text("Kalendereinträge als universelle iCalendar-Datei teilen") },
                     leadingContent = {
                         SettingsIcon(
@@ -534,14 +540,15 @@ fun CalendarSettingsScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showIcsRangeDialog = true
                     }
-                )
+                ) {
+                    Text("Als .ics exportieren")
+                }
             }
 
             // ── 4. Feiertage & Region ─────────────────────────────────────
             SettingsSectionHeader("Feiertage", Icons.Default.CalendarToday, MaterialTheme.colorScheme.primary)
             SettingsGroup {
                 ListItem(
-                    headlineContent = { Text("Bundesland für gesetzliche Feiertage") },
                     supportingContent = {
                         Text("${settings.federalState.displayName} · Feiertage werden automatisch berücksichtigt")
                     },
@@ -558,7 +565,9 @@ fun CalendarSettingsScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showFederalStateDialog = true
                     }
-                )
+                ) {
+                    Text("Bundesland für gesetzliche Feiertage")
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

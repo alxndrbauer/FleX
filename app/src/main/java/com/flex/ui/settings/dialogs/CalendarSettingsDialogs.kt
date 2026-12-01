@@ -85,12 +85,6 @@ fun CalendarPickerDialog(
                     items(availableCalendars) { cal ->
                         val isSelected = cal.id == selectedCalendarId
                         ListItem(
-                            headlineContent = {
-                                Text(
-                                    cal.displayName,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
                             supportingContent = { Text(cal.accountName) },
                             leadingContent = {
                                 Box(
@@ -123,7 +117,12 @@ fun CalendarPickerDialog(
                                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                     onSelect(cal)
                                 }
-                        )
+                        ) {
+                            Text(
+                                cal.displayName,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
             }
@@ -151,12 +150,6 @@ fun CalendarFederalStateDialog(
                 items(FederalState.entries) { state ->
                     val isSelected = selectedState == state
                     ListItem(
-                        headlineContent = {
-                            Text(
-                                state.displayName,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
                         trailingContent = {
                             RadioButton(selected = isSelected, onClick = null)
                         },
@@ -170,7 +163,12 @@ fun CalendarFederalStateDialog(
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onSelect(state)
                             }
-                    )
+                    ) {
+                        Text(
+                            state.displayName,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 }
             }
         },
