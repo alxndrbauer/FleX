@@ -386,7 +386,11 @@ fun WifiSettingsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Android erfordert ab Version 8.1 Zugriff auf den Standort, um den WLAN-Namen (SSID) im Hintergrund zu ermitteln.\n\nSollte \"<unknown ssid>\" angezeigt werden, stelle sicher, dass die Standortdienste deines Geräts aktiviert sind.",
+                            text = """
+                                Android erfordert ab Version 8.1 Zugriff auf den Standort, um den WLAN-Namen (SSID) im Hintergrund zu ermitteln.
+
+                                Sollte "<unknown ssid>" angezeigt werden, stelle sicher, dass die Standortdienste deines Geräts aktiviert sind.
+                            """.trimIndent(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

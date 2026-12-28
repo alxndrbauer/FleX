@@ -62,12 +62,17 @@ class CsvCellFormatterTest {
     fun `escapeCell and joinRow follow RFC 4180 quoting rules`() {
         assertThat(CsvCellFormatter.escapeCell("plain")).isEqualTo("plain")
         assertThat(CsvCellFormatter.escapeCell("a;b")).isEqualTo("\"a;b\"")
-        assertThat(CsvCellFormatter.escapeCell("a\"b")).isEqualTo("\"a\"\"b\"")
-        assertThat(CsvCellFormatter.escapeCell("a\nb")).isEqualTo("\"a\nb\"")
-        assertThat(CsvCellFormatter.joinRow("A", "B;C", "\"D\"")).isEqualTo("A;\"B;C\";\"\"\"D\"\"\"")
+        assertThat(CsvCellFormatter.escapeCell("a\"b")).isEqualTo(""" "a""b" """.trim())
+        assertThat(CsvCellFormatter.escapeCell("a\nb")).isEqualTo(
+            """
+            "a
+            b"
+            """.trimIndent()
+        )
+        assertThat(CsvCellFormatter.joinRow("A", "B;C", "\"D\"")).isEqualTo("""A;"B;C";""${'"'}D""${'"'}""")
 
         val sb = StringBuilder()
         CsvCellFormatter.appendRow(sb, "col1", "col2;x")
-        assertThat(sb.toString()).isEqualTo("col1;\"col2;x\"\n")
+        assertThat(sb.toString()).isEqualTo("""col1;"col2;x"${'\n'}""")
     }
 }

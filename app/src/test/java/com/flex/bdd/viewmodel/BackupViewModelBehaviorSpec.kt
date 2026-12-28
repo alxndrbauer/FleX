@@ -256,7 +256,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
 
         When("runAutoBackupNow() ausgeführt wird") {
             Then("wird das Backup erstellt und vollständig gespeichert") {
-                coEvery { backupRepository.createBackupJson() } returns "{\"backup\":\"payload\"}"
+                coEvery { backupRepository.createBackupJson() } returns """{"backup":"payload"}"""
                 viewModel.runAutoBackupNow()
 
                 eventually(5.seconds) {
@@ -265,7 +265,7 @@ class BackupViewModelBehaviorSpec : BehaviorSpec({
                 }
 
                 coVerify { backupRepository.createBackupJson() }
-                outputStream.toString(Charsets.UTF_8.name()) shouldBe "{\"backup\":\"payload\"}"
+                outputStream.toString(Charsets.UTF_8.name()) shouldBe """{"backup":"payload"}"""
                 verify { backupPreferences.lastBackupTimestamp = any() }
             }
         }

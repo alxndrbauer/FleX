@@ -106,7 +106,7 @@ class BackupRepositoryTest {
             val json = repository.createBackupJson()
 
             assertThat(json).contains("\"version\": 1")
-            assertThat(json).contains("\"createdAt\": \"2026-10-16T12:00:00Z\"")
+            assertThat(json).contains(""" "createdAt": "2026-10-16T12:00:00Z" """.trim())
         }
 
     @Test
@@ -126,7 +126,7 @@ class BackupRepositoryTest {
         repository.exportToUri(contentResolver, uri)
 
         val written = outputStream.toString(Charsets.UTF_8.name())
-        assertThat(written).contains("\"createdAt\": \"2026-10-16T12:00:00Z\"")
+        assertThat(written).contains(""" "createdAt": "2026-10-16T12:00:00Z" """.trim())
     }
 
     @Test
