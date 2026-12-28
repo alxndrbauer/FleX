@@ -45,7 +45,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run Unit Tests
         run: xvfb-run ./gradlew testDebugUnitTest
@@ -92,7 +92,7 @@ jobs:
           git push origin "$TAG" --force
 
       - name: Create or Update Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.channel.outputs.label }} ${{ steps.version.outputs.tag }}
