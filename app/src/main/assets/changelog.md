@@ -14,6 +14,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/) 
 
 - Restrict update download URLs to GitHub repo and tune CodeQL config
 - Align kotlin-metadata-jvm with Kotlin 2.5.0 for Hilt and sync Gradle wrapper
+- Pin Kotlin to 2.4.21 for CodeQL compatibility
 
 ## [2.1.0] - 2026-11-30
 

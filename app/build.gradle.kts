@@ -134,12 +134,6 @@ tasks.register<Sync>("renameReleaseApk") {
     rename { "flex-v$versionName.apk" }
 }
 
-configurations.configureEach {
-    resolutionStrategy.force(
-        "org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}"
-    )
-}
-
 dependencies {
     // Core
     implementation(libs.androidx.core.ktx)
