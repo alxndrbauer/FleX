@@ -7,7 +7,8 @@ internal object CsvCellFormatter {
 
     fun escapeCell(value: String): String {
         return if (value.indexOfAny(CSV_QUOTE_TRIGGERS) >= 0) {
-            "\"${value.replace("\"", "\"\"")}\""
+            val escaped = value.replace("\"", "\"\"")
+            "\"$escaped\""
         } else {
             value
         }

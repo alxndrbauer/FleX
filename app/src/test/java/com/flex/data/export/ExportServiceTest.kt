@@ -366,10 +366,10 @@ class ExportServiceTest {
 
         val csv = outputStream.toString(Charsets.UTF_8.name())
         assertThat(csv).contains(
-            "01.09.2026;Dienstag;Arbeit;Büro;08:00;16:30;8:30;0:30;8:00;7:06;+0:54;\"Büro; \"\"Projekt A\"\"\""
+            """01.09.2026;Dienstag;Arbeit;Büro;08:00;16:30;8:30;0:30;8:00;7:06;+0:54;"Büro; ""Projekt A""${'"'}"""
         )
         assertThat(csv).contains(
-            "02.09.2026;Mittwoch;Gesamt;-;08:30;17:00;7:30;1:00;6:30;7:06;-0:36;\"Split; \"\"Q3\"\" Review\""
+            """02.09.2026;Mittwoch;Gesamt;-;08:30;17:00;7:30;1:00;6:30;7:06;-0:36;"Split; ""Q3"" Review${'"'}"""
         )
         assertThat(csv).doesNotContain("Büro, ")
     }
@@ -464,7 +464,7 @@ class ExportServiceTest {
         assertThat(lines[7]).endsWith(";+0:54;'  =CMD()")
         assertThat(lines[8]).endsWith(";+0:54;' =1+1")
         assertThat(lines[9]).endsWith(";+0:54;'\u00A0+1")
-        assertThat(lines[10]).endsWith(";+0:54;\"'\t+1;foo\"")
+        assertThat(lines[10]).endsWith(""";+0:54;"'${'\t'}+1;foo${'"'}""")
         assertThat(lines[11]).endsWith(";+0:54;Sprint - Review")
         assertThat(lines[12]).endsWith(";+0:54;  Normale Notiz")
     }
